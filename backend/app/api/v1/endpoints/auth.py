@@ -32,7 +32,12 @@ router = APIRouter()
 
 @router.get("/me")
 def minha_identidade(usuario: User = Depends(obter_usuario_atual)):
-    return {"id": usuario.id, "nome": usuario.display_name, "email": usuario.email}
+    return {
+        "id": usuario.id,
+        "nome": usuario.display_name,
+        "email": usuario.email or usuario.spotify_id,
+        "spotify_id": usuario.spotify_id,
+    }
 
 
 # ======> MOLDES DO PYDANTIC (Para o FastAPI ler o que o Angular manda)
@@ -203,10 +208,10 @@ def callback_spotify(
         user_profile = me_response.json()
         spotify_id = user_profile.get("id")
         display_name = user_profile.get("display_name") or user_profile.get("id")
-        email = user_profile.get("email")
+        email = user_profile.get("email") or None
         images = user_profile.get("images") or []
         foto_perfil = images[0].get("url") if images else None
-        if not spotify_id or not email:
+        if not spotify_id:
             raise HTTPException(status_code=400, detail="O Spotify não informou a identidade da conta.")
 
 
@@ -221,11 +226,13 @@ def callback_spotify(
             if refresh_token:
                 db_user.refresh_token = refresh_token
             db_user.display_name = display_name
-            db_user.email = email
+            if email:
+                db_user.email = email
             db_user.foto_perfil = foto_perfil
             
             # O commit "salva" as alterações no banco de fato.
             db.commit()
+            email_sessao = db_user.email
             mensagem = "Bem-vindo de volta! Seus tokens foram atualizados no banco."
             print(f"[SUCESSO] Usuário '{display_name}' atualizado no banco de dados.")
         else:
@@ -241,6 +248,7 @@ def callback_spotify(
             # Adiciona o novo molde à sessão e salva.
             db.add(novo_usuario)
             db.commit()
+            email_sessao = email
             mensagem = "Novo usuário registrado com sucesso no banco de dados!"
             print(f"[SUCESSO] Novo usuário '{display_name}' criado no banco de dados.")
 
@@ -248,12 +256,15 @@ def callback_spotify(
         base_url = os.getenv("FRONTEND_URL", "http://localhost:4200").rstrip("/")
         frontend_url = f"{base_url}/callback"
         
+        identificador_sessao = email_sessao or spotify_id
+        jwt_sub = email_sessao or f"spotify:{spotify_id}"
+
         # Empacotamos o token e o nome para o Angular salvar na memória (LocalStorage).
         params = {
             "token": access_token,
-            "jwt": criar_token_jwt({"sub": email}),
+            "jwt": criar_token_jwt({"sub": jwt_sub, "spotify_id": spotify_id}),
             "nome": display_name,
-            "email": email
+            "email": identificador_sessao,
         }
         
         # Juntamos tudo e mandamos o usuário de volta pro Front-end.
@@ -290,27 +301,20 @@ def callback_spotify(
 @router.post("/local/cadastrar-senha")
 def cadastrar_senha(dados: CadastrarSenhaRequest, db: Session = Depends(get_db),
                     usuario_atual: User = Depends(obter_usuario_atual)):
-    if dados.email != usuario_atual.email:
+    if usuario_atual.email and dados.email != usuario_atual.email:
         raise HTTPException(status_code=403, detail="Você só pode configurar a própria senha.")
     print(f"[INFO] Tentando cadastrar senha local para o email: {dados.email}")
-    
-    # 1. Verifica se a pessoa já existe no banco (ela TÊM que ter entrado pelo Spotify antes)
-    usuario = db.query(User).filter(User.email == dados.email).first()
-    
-    if not usuario:
-        print(f"[ERRO] Usuário não encontrado no banco.")
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, 
-            detail="Usuário não encontrado. Você precisa fazer login com o Spotify pelo menos uma vez."
-        )
 
-    # 2. Transforma a senha "123456" num Hash (ex: $2b$12$X5G...)
-    senha_criptografada = get_password_hash(dados.nova_senha)
-    
-    # 3. Salva a versão criptografada na gaveta nova que criamos
-    usuario.password_hash = senha_criptografada
+    if not usuario_atual.email:
+        conflito = db.query(User).filter(User.email == dados.email, User.id != usuario_atual.id).first()
+        if conflito:
+            raise HTTPException(status_code=409, detail="Este e-mail já está em uso por outra conta.")
+        usuario_atual.email = dados.email
+
+    # Transforma a senha num Hash (ex: $2b$12$X5G...) e salva no banco
+    usuario_atual.password_hash = get_password_hash(dados.nova_senha)
     db.commit()
-    
+
     print(f"[SUCESSO] Senha cadastrada e criptografada para o email: {dados.email}")
     return {"message": "Senha configurada com sucesso! Agora você pode logar sem o Spotify."}
 
@@ -344,7 +348,7 @@ def login_local(dados: LoginLocalRequest, db: Session = Depends(get_db)):
     
     # 🚨 A MÁGICA ACONTECE AQUI: Geramos o passaporte!
     # O padrão do JWT é usar a chave "sub" (subject) para guardar quem é o dono.
-    dados_do_token = {"sub": usuario.email}
+    dados_do_token = {"sub": usuario.email, "spotify_id": usuario.spotify_id}
     passaporte_jwt = criar_token_jwt(dados_do_token)
     
     # Devolvemos o token no formato que o Angular (e o mercado) espera receber

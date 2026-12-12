@@ -6,6 +6,7 @@ import hashlib
 import os
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.models.user import User
@@ -58,6 +59,16 @@ def criar_token_jwt(dados: dict) -> str:
 bearer = HTTPBearer(auto_error=False)
 
 
+def buscar_usuario_por_identificador(db: Session, identificador: str) -> User | None:
+    """Localiza o usuário por e-mail cadastrado ou por spotify_id."""
+    if not identificador:
+        return None
+    limpo = identificador.removeprefix("spotify:") if identificador.startswith("spotify:") else identificador
+    return db.query(User).filter(
+        or_(User.email == identificador, User.spotify_id == limpo)
+    ).first()
+
+
 def obter_usuario_atual(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
     db: Session = Depends(get_db),
@@ -69,12 +80,23 @@ def obter_usuario_atual(
     try:
         payload = jwt.decode(credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM],
                              options={"require": ["exp", "sub"]})
-        email = payload["sub"]
-        if not isinstance(email, str) or not email:
+        sub = payload["sub"]
+        spotify_id = payload.get("spotify_id")
+        if not isinstance(sub, str) or not sub:
             raise erro
     except jwt.InvalidTokenError:
         raise erro
-    usuario = db.query(User).filter(User.email == email).first()
+
+    usuario = None
+    if isinstance(spotify_id, str) and spotify_id:
+        usuario = db.query(User).filter(User.spotify_id == spotify_id).first()
+    if usuario is None and sub.startswith("spotify:"):
+        sid = sub.removeprefix("spotify:")
+        if sid:
+            usuario = db.query(User).filter(User.spotify_id == sid).first()
+    if usuario is None:
+        usuario = db.query(User).filter(User.email == sub).first()
+
     if usuario is None:
         raise erro
     return usuario

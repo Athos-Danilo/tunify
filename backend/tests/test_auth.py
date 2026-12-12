@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from unittest.mock import patch
+from unittest.mock import AsyncMock, MagicMock, patch
 from urllib.parse import parse_qs, urlparse
 from sqlalchemy.pool import StaticPool
 
@@ -168,3 +168,156 @@ def test_callback_spotify_atualiza_usuario_existente(mock_get, mock_post):
     assert usuario_atualizado.display_name == "Athos Sênior Atualizado"
     
     db.close()
+
+
+# ========================================================================= #
+# --- TESTE 4: PERSONAL TIER (SPOTIFY OMITE E-MAIL PARA USUÁRIO EXISTENTE)
+# ========================================================================= #
+@patch("app.api.v1.endpoints.auth.requests.post")
+@patch("app.api.v1.endpoints.auth.requests.get")
+def test_callback_personal_tier_preserva_email_de_usuario_existente(mock_get, mock_post):
+    db = TestingSessionLocal()
+    db.add(User(
+        spotify_id="spotify_id_legado",
+        display_name="Usuário Legado",
+        email="legado@tunify.com",
+        access_token="token_antigo",
+        refresh_token="refresh_antigo",
+    ))
+    db.commit()
+    db.close()
+
+    mock_post.return_value.json.return_value = {
+        "access_token": "token_novo_personal",
+        "refresh_token": "refresh_novo_personal",
+    }
+    mock_get.return_value.status_code = 200
+    mock_get.return_value.json.return_value = {
+        "id": "spotify_id_legado",
+        "display_name": "Usuário Legado Atualizado",
+        "images": [{"url": "https://i.scdn.co/image/legado"}],
+    }
+
+    login = client.get("/api/v1/auth/login", follow_redirects=False)
+    state = parse_qs(urlparse(login.headers["location"]).query)["state"][0]
+    response = client.get(f"/api/v1/auth/callback?code=code_ok&state={state}", follow_redirects=False)
+
+    assert response.status_code == 302
+    fragment = parse_qs(urlparse(response.headers["location"]).fragment)
+    assert fragment["email"] == ["legado@tunify.com"]
+
+    db = TestingSessionLocal()
+    user_db = db.query(User).filter(User.spotify_id == "spotify_id_legado").one()
+    assert user_db.email == "legado@tunify.com"
+    assert user_db.access_token == "token_novo_personal"
+    db.close()
+
+    me = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {fragment['jwt'][0]}"})
+    assert me.status_code == 200
+    assert me.json()["email"] == "legado@tunify.com"
+    assert me.json()["spotify_id"] == "spotify_id_legado"
+
+
+# ========================================================================= #
+# --- TESTE 5: PERSONAL TIER (NOVO USUÁRIO SEM E-MAIL NO SPOTIFY)
+# ========================================================================= #
+@patch("app.api.v1.endpoints.auth.requests.post")
+@patch("app.api.v1.endpoints.auth.requests.get")
+def test_callback_personal_tier_cria_novo_usuario_sem_email_e_autentica_rotas(mock_get, mock_post):
+    mock_post.return_value.json.return_value = {
+        "access_token": "token_sem_email",
+        "refresh_token": "refresh_sem_email",
+    }
+    mock_get.return_value.status_code = 200
+    mock_get.return_value.json.return_value = {
+        "id": "31personaluser",
+        "display_name": "Novo Usuário Personal",
+    }
+
+    login = client.get("/api/v1/auth/login", follow_redirects=False)
+    state = parse_qs(urlparse(login.headers["location"]).query)["state"][0]
+    response = client.get(f"/api/v1/auth/callback?code=code_ok&state={state}", follow_redirects=False)
+
+    assert response.status_code == 302
+    fragment = parse_qs(urlparse(response.headers["location"]).fragment)
+    assert fragment["email"] == ["31personaluser"]
+    jwt_token = fragment["jwt"][0]
+    auth_headers = {"Authorization": f"Bearer {jwt_token}"}
+
+    db = TestingSessionLocal()
+    user_db = db.query(User).filter(User.spotify_id == "31personaluser").one()
+    assert user_db.email is None
+    db.close()
+
+    me = client.get("/api/v1/auth/me", headers=auth_headers)
+    assert me.status_code == 200
+    assert me.json()["spotify_id"] == "31personaluser"
+
+    assert client.get("/api/v1/sync/conexoes", headers=auth_headers).status_code == 200
+    assert client.get("/api/v1/dashboard/minutos/31personaluser").status_code == 200
+    assert client.get("/api/v1/history/daily-minutes/31personaluser").status_code == 200
+    assert client.get("/api/v1/spotify/top-mensal/31personaluser").status_code == 200
+    assert client.get("/api/v1/selos/vitrine/31personaluser").status_code == 200
+
+    # Não permite vincular e-mail já pertencente a outro usuário
+    conflito = client.post(
+        "/api/v1/auth/local/cadastrar-senha",
+        headers=auth_headers,
+        json={"email": "athos@tunify.com", "nova_senha": "minha_senha_segura"},
+    )
+    assert conflito.status_code == 409
+
+    # Usuário sem e-mail pode vincular o próprio e-mail ao configurar senha local
+    vincular = client.post(
+        "/api/v1/auth/local/cadastrar-senha",
+        headers=auth_headers,
+        json={"email": "personal@tunify.com", "nova_senha": "minha_senha_segura"},
+    )
+    assert vincular.status_code == 200
+
+
+@patch("app.api.v1.endpoints.auth.requests.post")
+@patch("app.api.v1.endpoints.auth.requests.get")
+def test_callback_sem_spotify_id_retorna_400(mock_get, mock_post):
+    mock_post.return_value.json.return_value = {"access_token": "tok"}
+    mock_get.return_value.status_code = 200
+    mock_get.return_value.json.return_value = {"display_name": "Sem ID"}
+
+    login = client.get("/api/v1/auth/login", follow_redirects=False)
+    state = parse_qs(urlparse(login.headers["location"]).query)["state"][0]
+    response = client.get(f"/api/v1/auth/callback?code=code_ok&state={state}", follow_redirects=False)
+    assert response.status_code == 400
+
+
+def test_resumo_perfil_tolera_personal_tier_sem_product_e_403_following():
+    db = TestingSessionLocal()
+    db.add(User(
+        spotify_id="31personal_profile",
+        display_name="Perfil Personal",
+        email=None,
+        access_token="token_ok",
+        refresh_token="refresh_ok",
+    ))
+    db.commit()
+    db.close()
+
+    resp_me = MagicMock(status_code=200)
+    resp_me.json.return_value = {"id": "31personal_profile", "display_name": "Perfil Personal", "followers": None}
+    resp_following = MagicMock(status_code=403)
+    resp_playlists = MagicMock(status_code=200)
+    resp_playlists.json.return_value = {"total": 4}
+
+    async_client = MagicMock()
+    async_client.__aenter__ = AsyncMock(return_value=async_client)
+    async_client.__aexit__ = AsyncMock(return_value=False)
+    async_client.get = AsyncMock(side_effect=[resp_me, resp_following, resp_playlists])
+
+    with patch("app.api.v1.endpoints.spotify.httpx.AsyncClient", return_value=async_client):
+        res = client.get("/api/v1/spotify/playlists/31personal_profile")
+
+    assert res.status_code == 200
+    data = res.json()
+    assert data["tipo_conta"] == "PERSONAL"
+    assert data["seguidores"] == 0
+    assert data["seguindo"] == 0
+    assert data["total_playlists"] == 4

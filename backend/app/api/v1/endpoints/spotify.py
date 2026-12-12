@@ -4,6 +4,7 @@ from sqlalchemy import func, desc
 import httpx
 
 from app.core.database import get_db
+from app.core.security import buscar_usuario_por_identificador
 from app.models.user import User
 from app.models.history import MonthlyHistory, MonthlyTopTrack
 from app.models.track import TrackCache
@@ -20,7 +21,7 @@ spotify_service_engine = SpotifyService() # Instancia o motor
 async def get_resumo_perfil(email: str, db: Session = Depends(get_db)):
     print(f"[INFO] Requisição recebida para o resumo do perfil. E-mail: {email}")
     
-    usuario = db.query(User).filter(User.email == email).first()
+    usuario = buscar_usuario_por_identificador(db, email)
     
     if not usuario:
         raise HTTPException(status_code=404, detail="Usuário não encontrado.")
@@ -36,14 +37,20 @@ async def get_resumo_perfil(email: str, db: Session = Depends(get_db)):
         async with httpx.AsyncClient() as client:
             resp_me = await client.get("https://api.spotify.com/v1/me", headers=headers)
             resp_me.raise_for_status()
-            
+
             resp_seguindo = await client.get("https://api.spotify.com/v1/me/following?type=artist", headers=headers)
-            resp_seguindo.raise_for_status()
-            
+            if resp_seguindo.status_code != 403:
+                resp_seguindo.raise_for_status()
+
             resp_playlists = await client.get("https://api.spotify.com/v1/me/playlists", headers=headers)
-            resp_playlists.raise_for_status()
-            
-            return resp_me.json(), resp_seguindo.json(), resp_playlists.json()
+            if resp_playlists.status_code != 403:
+                resp_playlists.raise_for_status()
+
+            return (
+                resp_me.json(),
+                resp_seguindo.json() if resp_seguindo.status_code == 200 else {},
+                resp_playlists.json() if resp_playlists.status_code == 200 else {},
+            )
 
 
     # ==========================================
@@ -99,15 +106,21 @@ async def get_resumo_perfil(email: str, db: Session = Depends(get_db)):
         usuario.foto_perfil = foto_social
         db.commit()
 
-    tipo_conta = "PREMIUM" if dados_me.get("product") == "premium" else "FREE"
+    product = dados_me.get("product")
+    if product == "premium":
+        tipo_conta = "PREMIUM"
+    elif product == "free":
+        tipo_conta = "FREE"
+    else:
+        tipo_conta = "PERSONAL"
 
     pacote_resumo = {
-        "dono_da_conta": dados_me.get("display_name"),
+        "dono_da_conta": dados_me.get("display_name") or usuario.display_name or usuario.spotify_id,
         "foto_perfil": foto_url,
         "tipo_conta": tipo_conta,
-        "seguidores": dados_me.get("followers", {}).get("total", 0),
-        "seguindo": dados_seguindo.get("artists", {}).get("total", 0),
-        "total_playlists": dados_playlists.get("total", 0)
+        "seguidores": (dados_me.get("followers") or {}).get("total", 0),
+        "seguindo": ((dados_seguindo or {}).get("artists") or {}).get("total", 0),
+        "total_playlists": (dados_playlists or {}).get("total", 0),
     }
     
     print("[SUCESSO] Pacote de Resumo montado! Enviando para o Angular...")
@@ -117,7 +130,7 @@ async def get_resumo_perfil(email: str, db: Session = Depends(get_db)):
 # A Rota top-mensal atualizada para calcular a tendência!
 @router.get("/top-mensal/{email}")
 async def obter_top_mensal(email: str, db: Session = Depends(get_db)):
-    usuario_real = db.query(User).filter(User.email == email).first()
+    usuario_real = buscar_usuario_por_identificador(db, email)
     if not usuario_real:
         raise HTTPException(status_code=404, detail="Usuário não encontrado no banco.")
 

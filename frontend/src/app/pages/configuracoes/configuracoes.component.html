@@ -7,7 +7,11 @@
 
     <div class="grupo-input">
       <label>Email vinculado:</label>
-      <input type="text" [value]="emailUsuario" disabled>
+      <input
+        type="email"
+        [(ngModel)]="emailUsuario"
+        [disabled]="temEmailVinculado"
+        placeholder="Digite seu e-mail para login local">
     </div>
 
     <div class="grupo-input">
