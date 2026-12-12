@@ -90,7 +90,7 @@ class SyncService:
             db.commit()
 
         sender = convite.sender
-        sender_nome = sender.display_name or sender.email.split("@")[0] if sender.email else "Usuário do Tunify"
+        sender_nome = sender.display_name or (sender.email.split("@")[0] if sender.email else "Usuário do Tunify")
 
         is_owner = current_user is not None and sender.id == current_user.id
         is_already_connected = False

@@ -228,6 +228,8 @@
     .account-badge {
       display: inline-block;
       border-radius: 50px;
+      background-color: var(--verde-spotify-dk);
+      color: var(--branco-dk);
       font-family: var(--fonte-principal);
       font-weight: 600;
       letter-spacing: 1px;

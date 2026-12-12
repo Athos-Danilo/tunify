@@ -5,6 +5,7 @@ from datetime import datetime, timezone, timedelta
 import dateutil.parser
 
 from app.core.database import get_db
+from app.core.security import buscar_usuario_por_identificador
 from app.models.user import User
 from app.models.history import MonthlyHistory, MonthlyTopTrack, TopTwoHundred, MinutesListened, MonthlyTopArtist, DailyMinutesListened
 from app.models.track import TrackCache
@@ -20,7 +21,7 @@ async def get_recent_history(email: str, db: Session = Depends(get_db)):
     Retorna o histórico recente armazenado no banco para o usuário.
     Traz os dados hidratados (completos) do TrackCache e o último timestamp salvo.
     """
-    user = db.query(User).filter(User.email == email).first()
+    user = buscar_usuario_por_identificador(db, email)
     if not user:
         raise HTTPException(status_code=404, detail="Usuário não encontrado.")
 
@@ -71,7 +72,7 @@ async def save_recent_delta(email: str, data: dict = Body(...), db: Session = De
     Recebe um array de faixas recém ouvidas pelo usuário (Delta) e salva no banco.
     Assim adiantamos o trabalho do robô e mantemos o banco 100% sincronizado.
     """
-    user = db.query(User).filter(User.email == email).first()
+    user = buscar_usuario_por_identificador(db, email)
     if not user:
         raise HTTPException(status_code=404, detail="Usuário não encontrado.")
 
@@ -140,7 +141,7 @@ async def get_available_months(email: str, db: Session = Depends(get_db)):
     Retorna a lista de meses disponíveis no histórico do usuário.
     Fonte estrita de dados: tabela MonthlyTopTrack + mês atual.
     """
-    user = db.query(User).filter(User.email == email).first()
+    user = buscar_usuario_por_identificador(db, email)
     if not user:
         raise HTTPException(status_code=404, detail="Usuário não encontrado.")
 
@@ -196,7 +197,7 @@ async def get_monthly_top_tracks(email: str, mes: str = None, sort_by: str = 'pl
     Se 'mes' for omitido ou for o mês atual, calcula em tempo real com tendência.
     Se 'mes' for um mês passado, busca ESTRITAMENTE da tabela MonthlyTopTrack.
     """
-    user = db.query(User).filter(User.email == email).first()
+    user = buscar_usuario_por_identificador(db, email)
     if not user:
         raise HTTPException(status_code=404, detail="Usuário não encontrado.")
 
@@ -373,7 +374,7 @@ async def get_monthly_top_artists(email: str, mes: str = None, db: Session = Dep
     Se 'mes' for omitido ou for o mês atual, calcula em tempo real com tendência.
     Se 'mes' for um mês passado, busca da tabela MonthlyTopArtist.
     """
-    user = db.query(User).filter(User.email == email).first()
+    user = buscar_usuario_por_identificador(db, email)
     if not user:
         raise HTTPException(status_code=404, detail="Usuário não encontrado.")
 
@@ -519,7 +520,7 @@ async def get_minutes_history(email: str, db: Session = Depends(get_db)):
     Retorna o histórico de minutos ouvidos por mês.
     Combina os meses consolidados na tabela MinutesListened com o cálculo ao vivo do mês atual.
     """
-    user = db.query(User).filter(User.email == email).first()
+    user = buscar_usuario_por_identificador(db, email)
     if not user:
         raise HTTPException(status_code=404, detail="Usuário não encontrado.")
 
@@ -582,7 +583,7 @@ async def get_daily_minutes(email: str, db: Session = Depends(get_db)):
     Retorna o histórico diário de minutos para o mês atual.
     Injeta dias vazios (zero) caso não haja histórico no banco para construir a escadinha completa.
     """
-    user = db.query(User).filter(User.email == email).first()
+    user = buscar_usuario_por_identificador(db, email)
     if not user:
         raise HTTPException(status_code=404, detail="Usuário não encontrado.")
 
@@ -628,7 +629,7 @@ async def get_peak_time(email: str, db: Session = Depends(get_db)):
     em cada período do dia (Madrugada, Manhã, Tarde, Noite).
     Usa um SQL puro otimizado para o PostgreSQL.
     """
-    user = db.query(User).filter(User.email == email).first()
+    user = buscar_usuario_por_identificador(db, email)
     if not user:
         raise HTTPException(status_code=404, detail="Usuário não encontrado.")
 

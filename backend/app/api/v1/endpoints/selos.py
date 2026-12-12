@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 # Importa a função que abre a porta do banco de dados.
 from app.core.database import get_db
+from app.core.security import buscar_usuario_por_identificador
 
 # Importa os moldes que vamos usar para ler os dados.
 from app.models.user import User
@@ -69,7 +70,7 @@ class TrophyRoomResponse(BaseModel):
 # --------------------------------------------------------------------------- #
 @router.get("/vitrine/{email}", response_model=TrophyRoomResponse)
 async def obter_vitrine_selos(email: str, db: Session = Depends(get_db)):
-    usuario = db.query(User).filter(User.email == email).first()
+    usuario = buscar_usuario_por_identificador(db, email)
     
     if not usuario:
         raise HTTPException(status_code=404, detail="Usuário não encontrado.")
@@ -104,7 +105,7 @@ async def alterar_fixacao_selo(user_selo_id: int, payload: PinSeloRequest, db: S
 # --------------------------------------------------------------------------- #
 @router.put("/notificar/{email}")
 async def marcar_selos_notificados(email: str, db: Session = Depends(get_db)):
-    usuario = db.query(User).filter(User.email == email).first()
+    usuario = buscar_usuario_por_identificador(db, email)
     
     if not usuario:
         raise HTTPException(status_code=404, detail="Usuário não encontrado.")

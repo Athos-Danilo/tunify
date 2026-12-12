@@ -14,7 +14,8 @@ export class ConfiguracoesComponent implements OnInit {
   novaSenha = '';
   confirmarSenha = '';
   emailUsuario = '';
-  
+  temEmailVinculado = false;
+
   mensagem = '';
   carregando = false;
 
@@ -25,12 +26,21 @@ export class ConfiguracoesComponent implements OnInit {
     const userInfo = localStorage.getItem('tunify_user_info');
     if (userInfo) {
       const user = JSON.parse(userInfo);
-      this.emailUsuario = user.email;
+      const emailSalvo = typeof user.email === 'string' ? user.email.trim() : '';
+      if (emailSalvo.includes('@')) {
+        this.emailUsuario = emailSalvo;
+        this.temEmailVinculado = true;
+      }
     }
   }
 
   salvarNovaSenha(): void {
+    const emailLimpo = this.emailUsuario.trim();
     // Travas de segurança do Frontend
+    if (!emailLimpo || !emailLimpo.includes('@')) {
+      this.mensagem = 'Informe um e-mail válido para habilitar o login local.';
+      return;
+    }
     if (!this.novaSenha || this.novaSenha.length < 6) {
       this.mensagem = 'A senha precisa ter pelo menos 6 caracteres.';
       return;
@@ -39,23 +49,28 @@ export class ConfiguracoesComponent implements OnInit {
       this.mensagem = 'As senhas não coincidem. Digite novamente!';
       return;
     }
-    if (!this.emailUsuario) {
-      this.mensagem = 'Erro: Email não encontrado. Faça login com o Spotify novamente.';
-      return;
-    }
 
     this.carregando = true;
     this.mensagem = '';
 
     // O pacotinho de dados que o FastAPI tá esperando
     const payload = {
-      email: this.emailUsuario,
+      email: emailLimpo,
       nova_senha: this.novaSenha
     };
 
     // Chama o carteiro!
     this.authService.cadastrarSenha(payload).subscribe({
       next: (resposta) => {
+        const userInfo = localStorage.getItem('tunify_user_info');
+        if (userInfo) {
+          const user = JSON.parse(userInfo);
+          user.email = emailLimpo;
+          localStorage.setItem('tunify_user_info', JSON.stringify(user));
+        }
+        localStorage.setItem('usuario_email', emailLimpo);
+        this.emailUsuario = emailLimpo;
+        this.temEmailVinculado = true;
         this.mensagem = '✅ ' + resposta.message;
         this.carregando = false;
         this.novaSenha = '';

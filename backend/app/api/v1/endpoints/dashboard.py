@@ -8,6 +8,7 @@ from sqlalchemy import func
 
 # Importa a função que abre a porta do banco de dados.
 from app.core.database import get_db
+from app.core.security import buscar_usuario_por_identificador
 
 # Importa os moldes que vamos usar para ler os dados.
 from app.models.user import User
@@ -25,7 +26,7 @@ router = APIRouter()
 # --------------------------------------------------------------------------- #
 @router.get("/minutos/{email}")
 async def obter_minutos_totais(email: str, db: Session = Depends(get_db)):
-    usuario = db.query(User).filter(User.email == email).first()
+    usuario = buscar_usuario_por_identificador(db, email)
     
     if not usuario:
         raise HTTPException(status_code=404, detail="Usuário não encontrado.")
@@ -88,7 +89,7 @@ async def obter_minutos_totais(email: str, db: Session = Depends(get_db)):
 # --------------------------------------------------------------------------- #
 @router.get("/top200/{email}")
 async def obter_top_200(email: str, db: Session = Depends(get_db)):
-    usuario = db.query(User).filter(User.email == email).first()
+    usuario = buscar_usuario_por_identificador(db, email)
     
     if not usuario:
         raise HTTPException(status_code=404, detail="Usuário não encontrado.")
@@ -133,7 +134,7 @@ async def obter_top_200(email: str, db: Session = Depends(get_db)):
 # --------------------------------------------------------------------------- #
 @router.get("/top_artistas/{email}")
 async def obter_top_artistas(email: str, db: Session = Depends(get_db)):
-    usuario = db.query(User).filter(User.email == email).first()
+    usuario = buscar_usuario_por_identificador(db, email)
     
     if not usuario:
         raise HTTPException(status_code=404, detail="Usuário não encontrado.")
@@ -251,7 +252,7 @@ async def reprocessar_retroativo(db: Session = Depends(get_db)):
 # --------------------------------------------------------------------------- #
 @router.get("/resumo_hoje/{email}")
 async def obter_resumo_hoje(email: str, db: Session = Depends(get_db)):
-    usuario = db.query(User).filter(User.email == email).first()
+    usuario = buscar_usuario_por_identificador(db, email)
     
     if not usuario:
         raise HTTPException(status_code=404, detail="Usuário não encontrado.")
