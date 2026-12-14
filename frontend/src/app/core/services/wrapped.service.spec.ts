@@ -46,6 +46,46 @@ describe('WrappedService', () => {
     expect(received).toEqual(mockResp);
   });
 
+  it('consulta /wrapped/2026, /wrapped/2026/top200 e /wrapped/preview-audio', () => {
+    let wrappedCalled = false;
+    service.obterWrapped2026().subscribe((res) => {
+      wrappedCalled = res.year === 2026;
+    });
+    const reqWrapped = httpMock.expectOne(`${environment.apiUrl}/wrapped/2026`);
+    expect(reqWrapped.request.method).toBe('GET');
+    reqWrapped.flush({ year: 2026, eligible: true });
+    expect(wrappedCalled).toBe(true);
+
+    let top200Count = -1;
+    service.obterTop200Anual().subscribe((res) => {
+      top200Count = res.total_tracks;
+    });
+    const reqTop = httpMock.expectOne(`${environment.apiUrl}/wrapped/2026/top200`);
+    expect(reqTop.request.method).toBe('GET');
+    reqTop.flush({ year: 2026, total_tracks: 200, tracks: [] });
+    expect(top200Count).toBe(200);
+
+    let previewUrl: string | null = null;
+    service.obterPreviewAudio('Daft Punk', 'Instant Crush').subscribe((res) => {
+      previewUrl = res.preview_url;
+    });
+    const reqPrev = httpMock.expectOne(
+      (r) =>
+        r.url === `${environment.apiUrl}/wrapped/preview-audio` &&
+        r.params.get('artist') === 'Daft Punk' &&
+        r.params.get('track') === 'Instant Crush'
+    );
+    expect(reqPrev.request.method).toBe('GET');
+    reqPrev.flush({
+      artist: 'Daft Punk',
+      track: 'Instant Crush',
+      preview_url: 'https://cdn-preview.deezer.com/daft.mp3',
+      source: 'deezer',
+      cached: false,
+    });
+    expect(previewUrl).toBe('https://cdn-preview.deezer.com/daft.mp3');
+  });
+
   it('controla cooldown de 3 dias para reexibição do teaser no localStorage', () => {
     const agora = 1_797_000_000_000;
     expect(service.teaserFoiDispensadoRecentemente(agora)).toBe(false);

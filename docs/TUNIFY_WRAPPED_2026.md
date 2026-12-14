@@ -302,8 +302,8 @@ Cada fase foi projetada para ser **independente, testável e entregável**, perm
 **Objetivo:** Construir toda a inteligência de agregação anual, Top 200 ordenado, detecção de início dinâmico, arquétipo e fallback de prévia de áudio, com cobertura de testes em Pytest.
 
 #### Tarefas Backend
-- [ ] Criar `backend/app/schemas/wrapped.py` com modelos Pydantic completos para `WrappedStatusResponse`, `Wrapped2026Response`, `WrappedTop200Response` e `PreviewAudioResponse`.
-- [ ] Criar `backend/app/services/wrapped_service.py`:
+- [x] Criar `backend/app/schemas/wrapped.py` com modelos Pydantic completos para `WrappedStatusResponse`, `Wrapped2026Response`, `WrappedTop200Response` e `PreviewAudioResponse`.
+- [x] Criar `backend/app/services/wrapped_service.py`:
   * **Agregação Híbrida Segura (Meses Fechados + Mês Atual):** Ler `2026-%` em `minutes_listened`, `top_two_hundred`, `monthly_top_artists` **e** verificar se o mês atual de 2026 já existe em `minutes_listened`; se ainda não foi consolidado, somar em tempo real os dados de `monthly_history` (evitando contagem dupla!).
   * **Jornada Dinâmica:** Identificar `first_month`, `last_month`, `active_months_count`, `period_badge` e gerar copy contextualizada.
   * **Top 200 Anual Ordenado:** Somar `play_count` por `spotify_track_id` em todo 2026, hidratar com `TrackCache`, ordenar por `total_plays DESC, total_ms DESC`, `LIMIT 200`.
@@ -313,9 +313,9 @@ Cada fase foi projetada para ser **independente, testável e entregável**, perm
   * **Quiz de Artista #1:** Selecionar os Top 3 artistas do ano (ou Top 2 se houver menos) e retornar embaralhados com a resposta correta.
   * **Arquétipo Tunify:** Motor determinístico com os 6 arquétipos definidos na Seção 4.2.
   * **Plano de Trilha Sonora (`soundtrack_plan`):** Escolher os IDs de faixas ideais para cada bloco de slides sem dar spoiler da #1 antes da hora.
-- [ ] Criar `backend/app/services/preview_audio_service.py` com busca assíncrona (`httpx`) no Deezer + cache em memória (TTL 6h) + timeout curto (3s) para nunca travar a UX.
-- [ ] Expor `GET /api/v1/wrapped/2026`, `GET /api/v1/wrapped/2026/top200` e `GET /api/v1/wrapped/preview-audio` em `backend/app/api/v1/endpoints/wrapped.py`.
-- [ ] Criar `backend/tests/test_wrapped.py` cobrindo:
+- [x] Criar `backend/app/services/preview_audio_service.py` com busca assíncrona (`httpx`) no Deezer + cache em memória (TTL 6h) + timeout curto (3s) para nunca travar a UX.
+- [x] Expor `GET /api/v1/wrapped/2026`, `GET /api/v1/wrapped/2026/top200` e `GET /api/v1/wrapped/preview-audio` em `backend/app/api/v1/endpoints/wrapped.py`.
+- [x] Criar `backend/tests/test_wrapped.py` cobrindo:
   * Usuário ativo desde abril/maio (múltiplos meses + Dezembro em aberto).
   * Usuário que entrou em agosto (verifica `first_month == "2026-08"` e Eras só de Ago→Dez).
   * Usuário novato com apenas 1 mês (`is_newcomer == True`, sem erros de divisão por zero).
@@ -332,12 +332,12 @@ Cada fase foi projetada para ser **independente, testável e entregável**, perm
 **Objetivo:** Montar o palco visual dos Stories (mobile-first 9:16 + desktop cinema responsivo), navegação gestual completa e fundo animado dinâmico.
 
 #### Tarefas Frontend
-- [ ] Instalar bibliotecas recomendadas em `frontend/`:
+- [x] Instalar bibliotecas recomendadas em `frontend/`:
   * `npm install lucide-angular canvas-confetti`
   * `npm install -D @types/canvas-confetti`
-- [ ] Criar rota lazy `/wrapped/2026` em `frontend/src/app/app.routes.ts` protegida por `authGuard`.
-- [ ] Expandir `WrappedService` com `obterWrapped2026()`, `obterTop200Anual()` e `obterPreviewAudio(artist, track)` + interfaces TypeScript tipadas (`wrapped.models.ts`).
-- [ ] Criar estrutura de pasta `frontend/src/app/pages/wrapped-2026/`:
+- [x] Criar rota lazy `/wrapped/2026` em `frontend/src/app/app.routes.ts` protegida por `authGuard`.
+- [x] Expandir `WrappedService` com `obterWrapped2026()`, `obterTop200Anual()` e `obterPreviewAudio(artist, track)` + interfaces TypeScript tipadas (`wrapped.models.ts`).
+- [x] Criar estrutura de pasta `frontend/src/app/pages/wrapped-2026/`:
   * `wrapped-2026.component.ts/.html/.scss` (Shell principal dos Stories).
   * **Layout Responsivo:**
     * Mobile (`< 768px`): `100dvh × 100vw`, `overflow: hidden`, respeitando `env(safe-area-inset-top/bottom)`.
@@ -360,15 +360,15 @@ Cada fase foi projetada para ser **independente, testável e entregável**, perm
 **Objetivo:** Garantir que as músicas do usuário toquem automaticamente durante os Stories com transição suave, funcionando no Desktop, Android e iPhone (Premium e Free).
 
 #### Tarefas Frontend
-- [ ] Criar `frontend/src/app/core/services/wrapped-audio.service.ts`:
+- [x] Criar `frontend/src/app/core/services/wrapped-audio.service.ts`:
   * **Desbloqueio de Áudio (`unlockAudio()`):** Chamado no clique do botão **"Começar ▶"** do Slide 0 (chama `player.activateElement()` no SDK se disponível + desbloqueia elemento `<audio>` HTML5).
   * **Estratégia Híbrida:**
     1. Se o `PlayerService` (Spotify Web Playback SDK) estiver pronto (`deviceId` ativo e conta Premium): dispara `PUT /me/player/play` com a faixa do slide e **`position_ms` calculado (~35% da duração)** para entrar direto no refrão, com rampa de fade-out / fade-in via `setVolume()`.
     2. Se o SDK não estiver disponível (iOS Safari, conta Free ou erro de conexão): solicita `GET /api/v1/wrapped/preview-audio` e toca o MP3 de 30s via `<audio>` nativo com fade-in/fade-out suave (e loop suave se o usuário ficar muito tempo no slide).
   * **Pré-carregamento:** Enquanto o usuário está no slide `N`, pré-resolve a URL de preview do slide `N+1` para eliminar latência na troca.
   * **Controles:** `toggleMute()`, `pauseForHold()`, `resumeFromHold()`, `stopAndCleanup()` (chamado no `ngOnDestroy` ao sair do Wrapped para nunca deixar áudio preso!).
-- [ ] Pequeno ajuste no `PlayerService` (`player.service.ts`) para expor: `isReady(): boolean`, `activateElement()` e parâmetro opcional `positionMs` em `tocarFila()` / `tocarFaixaUnica()`.
-- [ ] Adicionar indicador discreto "Tocando agora: [Música] — [Artista]" com mini equalizador animado no rodapé do Story.
+- [x] Pequeno ajuste no `PlayerService` (`player.service.ts`) para expor: `isReady(): boolean`, `activateElement()` e parâmetro opcional `positionMs` em `tocarFila()` / `tocarFaixaUnica()`.
+- [x] Adicionar indicador discreto "Tocando agora: [Música] — [Artista]" com mini equalizador animado no rodapé do Story.
 
 #### Critério de Aceite da Fase 4
 - Ao clicar em "Começar ▶", a música começa sem travamento.
