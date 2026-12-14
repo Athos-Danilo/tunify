@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from app.core.config import settings
 
 # Importa as rotas.
-from app.api.v1.endpoints import auth, spotify, dashboard, selos, history, sync
+from app.api.v1.endpoints import auth, spotify, dashboard, selos, history, sync, wrapped
 
 # Importa a nova rota isolada de Letras
 from app.api_tunify_liricys.api import letras as letras_router
@@ -119,6 +119,7 @@ app.include_router(selos.router, prefix="/api/v1/selos", tags=["Selos"])
 app.include_router(history.router, prefix="/api/v1/history", tags=["History"])
 app.include_router(letras_router.router, prefix="/api/v1/letras", tags=["Letras (Tunify Liricys)"])
 app.include_router(sync.router, prefix="/api/v1/sync", tags=["Tunify Sync"])
+app.include_router(wrapped.router, prefix="/api/v1/wrapped", tags=["Wrapped 2026"])
 
 
 # ======> Rota Raiz.

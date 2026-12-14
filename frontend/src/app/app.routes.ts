@@ -9,8 +9,6 @@ import { ContatoComponent } from './pages/contato/contato.component';
 // O Porteiro e a Área VIP
 import { CallbackComponent } from './pages/callback/callback';
 import { DashboardComponent } from './pages/dashboard/dashboard.component';
-import { ConfiguracoesComponent } from './pages/configuracoes/configuracoes.component';
-import { EstatisticasComponent } from './pages/estatisticas/estatisticas.component';
 
 // 🚨 IMPORTA O SEU GUARD AQUI (Verifique se o caminho da pasta está correto!)
 import { authGuard } from './core/guards/auth.guard'; 
@@ -44,12 +42,12 @@ export const routes: Routes = [
   },
   { 
     path: 'configuracoes', 
-    component: ConfiguracoesComponent,
+    loadComponent: () => import('./pages/configuracoes/configuracoes.component').then(m => m.ConfiguracoesComponent),
     canActivate: [authGuard] // 🚨 TRANCA AS CONFIGURAÇÕES
   },
   { 
     path: 'estatisticas', 
-    component: EstatisticasComponent,
+    loadComponent: () => import('./pages/estatisticas/estatisticas.component').then(m => m.EstatisticasComponent),
     canActivate: [authGuard] // 🚨 TRANCA AS ESTATÍSTICAS
   },
 

@@ -1,0 +1,59 @@
+<div
+  #backdropEl
+  class="wrapped-teaser-backdrop"
+  [class.tema-claro]="!modoEscuro"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="wrapped-teaser-title"
+  (click)="onBackdropClick($event)"
+>
+  <article #cardEl class="wrapped-teaser-card">
+    <div #glowEl class="teaser-ambient-glow" aria-hidden="true"></div>
+    <div class="teaser-border-sheen" aria-hidden="true"></div>
+
+    <button
+      type="button"
+      class="teaser-close-btn"
+      aria-label="Fechar aviso do Tunify Wrapped 2026"
+      (click)="fechar()"
+    >
+      ×
+    </button>
+
+    <div class="teaser-content">
+      <div class="teaser-top-row teaser-anim">
+        <span class="teaser-badge">
+          <span class="badge-dot" aria-hidden="true"></span>
+          EM BREVE • 2026
+        </span>
+
+        <div class="teaser-bars" aria-hidden="true">
+          <span></span>
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+      </div>
+
+      <h2 id="wrapped-teaser-title" class="teaser-title teaser-anim">
+        Tunify <span>Wrapped 2026</span>
+      </h2>
+
+      <p class="teaser-copy teaser-anim">
+        Seu 2026 está prestes a virar espetáculo. O Tunify Wrapped 2026 chega antes da virada do ano!
+      </p>
+
+      <div class="teaser-personal-pill teaser-anim">
+        <span class="pill-spark" aria-hidden="true">✦</span>
+        <span>{{ subtituloPersonalizado }}</span>
+      </div>
+
+      <div class="teaser-footer teaser-anim">
+        <button type="button" class="teaser-cta-btn" (click)="fechar()">
+          Mal posso esperar ✨
+        </button>
+        <span class="teaser-release-note" *ngIf="releaseLabel">{{ releaseLabel }}</span>
+      </div>
+    </div>
+  </article>
+</div>
