@@ -45,4 +45,14 @@
 
   <app-player-container></app-player-container>
 
+  @defer (when mostrarWrappedTeaser && wrappedStatus?.stage === 'TEASER') {
+    <app-wrapped-teaser-modal
+      [firstMonth]="wrappedStatus?.first_month ?? null"
+      [activeMonthsCount]="wrappedStatus?.active_months_count ?? 0"
+      [releaseLabel]="wrappedStatus?.release_label ?? 'Antes da virada do ano'"
+      [modoEscuro]="modoEscuro"
+      (fecharModal)="fecharWrappedTeaser()">
+    </app-wrapped-teaser-modal>
+  }
+
 </main>

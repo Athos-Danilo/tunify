@@ -4,6 +4,8 @@ import { CommonModule } from '@angular/common';
 import { SpotifyService } from '../../core/services/spotify.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { PlayerService } from '../../core/services/player.service';
+import { AuthService } from '../../core/services/auth.service';
+import { WrappedService, WrappedStatusResponse } from '../../core/services/wrapped.service';
 
 import { HeaderComponent } from '../../components/header/header.component';
 import { TopMusicasComponent } from '../../components/top-musicas/top-musicas.component';
@@ -12,6 +14,7 @@ import { CardPerfilComponent } from '../../components/card-perfil/card-perfil.co
 import { TopArtistasComponent } from '../../components/top-artistas/top-artistas.component';
 import { PlayerContainerComponent } from '../../components/player-container/player-container.component';
 import { SyncCardComponent } from '../../components/sync-card/sync-card.component';
+import { WrappedTeaserModalComponent } from '../../components/wrapped-teaser-modal/wrapped-teaser-modal.component';
 
 @Component({
   selector: 'app-dashboard',
@@ -24,7 +27,8 @@ import { SyncCardComponent } from '../../components/sync-card/sync-card.componen
     CardPerfilComponent,
     TopArtistasComponent,
     PlayerContainerComponent,
-    SyncCardComponent
+    SyncCardComponent,
+    WrappedTeaserModalComponent
   ],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss'
@@ -50,6 +54,8 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
   private musicaTimeoutId: any;
 
   modoEscuro = true;
+  wrappedStatus: WrappedStatusResponse | null = null;
+  mostrarWrappedTeaser = false;
 
   dadosDemograficos: any = {
     carregando: true,
@@ -65,6 +71,8 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
   private dashboardService = inject(DashboardService);
   private cdr = inject(ChangeDetectorRef);
   private playerService = inject(PlayerService);
+  private authService = inject(AuthService);
+  private wrappedService = inject(WrappedService);
 
   ngOnInit() {
     // Carrega o tema do localStorage e sincroniza com o body
@@ -164,6 +172,27 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
         }
       });
     }
+
+    if (this.authService.temJwtValido()) {
+      this.wrappedService.obterStatusWrapped2026().subscribe({
+        next: (status) => {
+          this.wrappedStatus = status;
+          if (status.stage === 'TEASER' && !this.wrappedService.teaserFoiDispensadoRecentemente()) {
+            this.mostrarWrappedTeaser = true;
+          }
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          console.warn('[AVISO] Falha ao consultar status do Wrapped 2026:', err);
+        }
+      });
+    }
+  }
+
+  fecharWrappedTeaser() {
+    this.wrappedService.registrarTeaserDispensado();
+    this.mostrarWrappedTeaser = false;
+    this.cdr.detectChanges();
   }
 
   alternarTema() {

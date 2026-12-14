@@ -38,6 +38,9 @@ class Settings:
     # URL do Microserviço em Go
     GO_MICROSERVICE_URL: str = os.getenv("GO_MICROSERVICE_URL", "http://localhost:8080")
 
+    # Feature flag de campanha do Tunify Wrapped 2026 ("OFF" | "TEASER" | "LIVE")
+    WRAPPED_2026_STAGE: str = os.getenv("WRAPPED_2026_STAGE", "TEASER")
+
     # Função que verifica se o arquivo .env foi lido corretamente.
     def check_setup(self):
         print("[INFO] Verificando as chaves de segurança do sistema...")
