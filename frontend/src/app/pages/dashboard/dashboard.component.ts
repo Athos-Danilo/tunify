@@ -15,6 +15,7 @@ import { TopArtistasComponent } from '../../components/top-artistas/top-artistas
 import { PlayerContainerComponent } from '../../components/player-container/player-container.component';
 import { SyncCardComponent } from '../../components/sync-card/sync-card.component';
 import { WrappedTeaserModalComponent } from '../../components/wrapped-teaser-modal/wrapped-teaser-modal.component';
+import { WrappedBannerComponent } from '../../components/wrapped-banner/wrapped-banner.component';
 
 @Component({
   selector: 'app-dashboard',
@@ -28,7 +29,8 @@ import { WrappedTeaserModalComponent } from '../../components/wrapped-teaser-mod
     TopArtistasComponent,
     PlayerContainerComponent,
     SyncCardComponent,
-    WrappedTeaserModalComponent
+    WrappedTeaserModalComponent,
+    WrappedBannerComponent
   ],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss'

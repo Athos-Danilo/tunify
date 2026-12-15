@@ -119,176 +119,95 @@
             </div>
           </header>
 
-          <!-- Palco dos 11 Slides (Fase 3 Shell + Dados Reais Preview) -->
+          <!-- Palco dos 11 Slides -->
           <section class="story-slide-body" [attr.data-slide-id]="currentSlide().id">
             <span class="slide-kicker">{{ currentSlide().kicker }}</span>
 
             @switch (currentSlideIndex()) {
               @case (0) {
-                <div class="slide-hero">
-                  <div class="hero-badge">
-                    <lucide-icon [img]="icons.Sparkles" [size]="14"></lucide-icon>
-                    <span>{{ data.journey.period_badge }}</span>
-                  </div>
-                  <h1 class="slide-headline xl">Tunify<br /><span>Wrapped 2026</span></h1>
-                  <p class="slide-lead">Olá, {{ data.user.display_name }}. Sua trilha sonora do ano está pronta.</p>
-                  <button type="button" class="start-cta-btn" (click)="iniciarExperiencia()">
-                    <span>Começar</span>
-                    <lucide-icon [img]="icons.Play" [size]="18"></lucide-icon>
-                  </button>
-                </div>
+                <app-slide-intro
+                  [user]="data.user"
+                  [journey]="data.journey"
+                  [paused]="isEffectivelyPaused()"
+                  (start)="iniciarExperiencia()"
+                ></app-slide-intro>
               }
 
               @case (1) {
-                <div class="slide-hero">
-                  <h2 class="slide-headline">{{ currentSlide().title }}</h2>
-                  <p class="slide-lead">{{ data.journey.intro_headline }}</p>
-                  <div class="metric-spotlight">
-                    <strong>{{ formatarNumero(data.immersion.total_minutes) }}</strong>
-                    <span>minutos ouvidos • {{ data.immersion.fun_comparison }}</span>
-                  </div>
-                  @if (data.immersion.peak_month; as pico) {
-                    <div class="detail-pill">Mês de Ouro: <strong>{{ pico.label }}</strong> ({{ pico.minutes }} min)</div>
-                  }
-                </div>
+                <app-slide-immersion
+                  [journey]="data.journey"
+                  [immersion]="data.immersion"
+                  [paused]="isEffectivelyPaused()"
+                ></app-slide-immersion>
               }
 
               @case (2) {
-                <div class="slide-hero">
-                  <h2 class="slide-headline">{{ currentSlide().title }}</h2>
-                  <p class="slide-lead">{{ data.eras.length }} capítulos mensais capturados em 2026.</p>
-                  <div class="era-preview-list">
-                    @for (era of data.eras.slice(0, 4); track era.mes) {
-                      <div class="preview-row">
-                        <span class="row-tag">{{ era.label }}</span>
-                        <span class="row-main">{{ era.top_artist?.name || '—' }}</span>
-                        <span class="row-sub">{{ era.top_track?.name || '' }}</span>
-                      </div>
-                    }
-                  </div>
-                </div>
+                <app-slide-eras
+                  [eras]="data.eras"
+                  [paused]="isEffectivelyPaused()"
+                ></app-slide-eras>
               }
 
               @case (3) {
-                <div class="slide-hero">
-                  <h2 class="slide-headline">{{ currentSlide().title }}</h2>
-                  <p class="slide-lead">Duvido você acertar quem liderou seu ano no Tunify.</p>
-                  <div class="quiz-preview-options">
-                    @for (opt of data.artist_quiz.options; track opt.name) {
-                      <button type="button" class="quiz-chip-btn" (click)="nextSlide()">
-                        {{ opt.name }}
-                      </button>
-                    }
-                  </div>
-                </div>
+                <app-slide-artist-quiz
+                  [quiz]="data.artist_quiz"
+                  [paused]="isEffectivelyPaused()"
+                  (advance)="nextSlide()"
+                ></app-slide-artist-quiz>
               }
 
               @case (4) {
-                <div class="slide-hero">
-                  <h2 class="slide-headline">{{ data.top_artists[0]?.name || 'Seu #1' }}</h2>
-                  <p class="slide-lead">Seu Artista #1 de 2026.</p>
-                  @if (data.top_artists[0]; as art1) {
-                    <div class="metric-spotlight">
-                      <strong>{{ art1.total_minutes }} min</strong>
-                      <span>{{ art1.dominance_pct }}% do seu Top 15 • {{ art1.months_in_top15 }} meses no ranking</span>
-                    </div>
-                  }
-                </div>
+                <app-slide-top-artist
+                  [artist]="data.top_artists[0]"
+                  [paused]="isEffectivelyPaused()"
+                ></app-slide-top-artist>
               }
 
               @case (5) {
-                <div class="slide-hero">
-                  <h2 class="slide-headline">{{ currentSlide().title }}</h2>
-                  <div class="era-preview-list">
-                    @for (art of data.top_artists; track art.rank) {
-                      <div class="preview-row">
-                        <span class="row-tag">#{{ art.rank }}</span>
-                        <span class="row-main">{{ art.name }}</span>
-                        <span class="row-sub">{{ art.total_minutes }} min</span>
-                      </div>
-                    }
-                  </div>
-                </div>
+                <app-slide-top-artists-list
+                  [artists]="data.top_artists"
+                  [paused]="isEffectivelyPaused()"
+                ></app-slide-top-artists-list>
               }
 
               @case (6) {
-                <div class="slide-hero">
-                  <h2 class="slide-headline">{{ data.top_tracks[0]?.name || 'Sua #1' }}</h2>
-                  <p class="slide-lead">{{ data.top_tracks[0]?.artist_name }}</p>
-                  @if (data.top_tracks[0]; as trk1) {
-                    <div class="metric-spotlight">
-                      <strong>{{ trk1.total_plays }} plays</strong>
-                      <span>{{ trk1.total_minutes }} min • {{ trk1.months_present }} meses no ranking</span>
-                    </div>
-                  }
-                </div>
+                <app-slide-top-track
+                  [track]="data.top_tracks[0]"
+                  [paused]="isEffectivelyPaused()"
+                ></app-slide-top-track>
               }
 
               @case (7) {
-                <div class="slide-hero">
-                  <h2 class="slide-headline">{{ currentSlide().title }}</h2>
-                  <div class="era-preview-list">
-                    @for (trk of data.top_tracks; track trk.spotify_id) {
-                      <div class="preview-row">
-                        <span class="row-tag">#{{ trk.rank }}</span>
-                        <span class="row-main">{{ trk.name }}</span>
-                        <span class="row-sub">{{ trk.total_plays }}x</span>
-                      </div>
-                    }
-                  </div>
-                  @if (data.special_awards.faithful_track; as fiel) {
-                    <div class="detail-pill">
-                      <lucide-icon [img]="icons.Trophy" [size]="14"></lucide-icon>
-                      <span>Fiel Escudeira: {{ fiel.name }} ({{ fiel.months_present }} meses)</span>
-                    </div>
-                  }
-                </div>
+                <app-slide-top-tracks-awards
+                  [tracks]="data.top_tracks"
+                  [awards]="data.special_awards"
+                  [activeMonthsCount]="data.journey.active_months_count"
+                  [paused]="isEffectivelyPaused()"
+                  (previewTrack)="onPreviewAwardTrack($event)"
+                ></app-slide-top-tracks-awards>
               }
 
               @case (8) {
-                <div class="slide-hero">
-                  <h2 class="slide-headline">{{ currentSlide().title }}</h2>
-                  <div class="era-preview-list">
-                    @for (alb of data.top_albums; track alb.rank) {
-                      <div class="preview-row">
-                        <span class="row-tag">#{{ alb.rank }}</span>
-                        <span class="row-main">{{ alb.album_name }}</span>
-                        <span class="row-sub">{{ alb.total_plays }} plays</span>
-                      </div>
-                    }
-                  </div>
-                </div>
+                <app-slide-top-albums
+                  [albums]="data.top_albums"
+                  [paused]="isEffectivelyPaused()"
+                ></app-slide-top-albums>
               }
 
               @case (9) {
-                <div class="slide-hero">
-                  <span class="detail-pill">{{ data.archetype.id | uppercase }}</span>
-                  <h2 class="slide-headline">{{ data.archetype.title }}</h2>
-                  <p class="slide-lead">{{ data.archetype.subtitle }}</p>
-                  <div class="era-preview-list">
-                    @for (hl of data.archetype.highlights; track hl) {
-                      <div class="preview-row">
-                        <span class="row-main">{{ hl }}</span>
-                      </div>
-                    }
-                  </div>
-                </div>
+                <app-slide-archetype
+                  [archetype]="data.archetype"
+                  [paused]="isEffectivelyPaused()"
+                ></app-slide-archetype>
               }
 
               @case (10) {
-                <div class="slide-hero">
-                  <h2 class="slide-headline">Seu 2026 eternizado</h2>
-                  <p class="slide-lead">Card 9:16 e Playlist Top 200 estarão prontos aqui na Fase 6.</p>
-                  <div class="finale-actions">
-                    <button type="button" class="start-cta-btn" (click)="restartWrapped()">
-                      <lucide-icon [img]="icons.RotateCcw" [size]="16"></lucide-icon>
-                      <span>Rever Wrapped</span>
-                    </button>
-                    <button type="button" class="btn-ghost" (click)="exitToDashboard()">
-                      Voltar ao Dashboard
-                    </button>
-                  </div>
-                </div>
+                <app-slide-finale
+                  [data]="data"
+                  [paused]="isEffectivelyPaused()"
+                  (replay)="restartWrapped()"
+                  (exit)="exitToDashboard()"
+                ></app-slide-finale>
               }
             }
           </section>

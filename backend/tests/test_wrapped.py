@@ -32,6 +32,7 @@ from app.services.preview_audio_service import PreviewAudioService
 @pytest.fixture
 def wrapped_lab(monkeypatch):
     monkeypatch.setattr(wrapped.settings, "WRAPPED_2026_STAGE", "TEASER")
+    monkeypatch.setattr(wrapped.settings, "WRAPPED_2026_ALLOWED_USERS", "")
     PreviewAudioService.clear_cache()
 
     engine = create_engine(
@@ -521,3 +522,43 @@ def test_preview_audio_deezer_com_cache_e_fallback_de_erro(wrapped_lab, monkeypa
     )
     assert r_err.status_code == 200
     assert r_err.json()["preview_url"] is None
+
+
+def test_allowlist_acesso_antecipado_restringe_live_para_usuario_autorizado(wrapped_lab, monkeypatch):
+    client, _, Session = wrapped_lab
+    with Session() as db:
+        db.add(User(
+            spotify_id="athos_sp_id",
+            email="athos-danilo@outlook.com",
+            access_token="tok",
+            display_name="Athos",
+        ))
+        db.commit()
+
+    monkeypatch.setattr(wrapped.settings, "WRAPPED_2026_STAGE", "LIVE")
+    monkeypatch.setattr(wrapped.settings, "WRAPPED_2026_ALLOWED_USERS", "Athos-Danilo@Outlook.com")
+
+    # Usuário autorizado vê LIVE e acessa todas as rotas
+    r_status_ok = client.get("/api/v1/wrapped/2026/status", headers=auth_headers("athos-danilo@outlook.com"))
+    assert r_status_ok.status_code == 200
+    assert r_status_ok.json()["stage"] == "LIVE"
+    assert client.get("/api/v1/wrapped/2026", headers=auth_headers("athos-danilo@outlook.com")).status_code == 200
+    assert client.get("/api/v1/wrapped/2026/top200", headers=auth_headers("athos-danilo@outlook.com")).status_code == 200
+
+    # Outros usuários continuam vendo TEASER no status e recebem 403 nas rotas completas
+    r_status_other = client.get("/api/v1/wrapped/2026/status", headers=auth_headers("veterano@test.com"))
+    assert r_status_other.status_code == 200
+    assert r_status_other.json()["stage"] == "TEASER"
+    assert client.get("/api/v1/wrapped/2026", headers=auth_headers("veterano@test.com")).status_code == 403
+    assert client.get("/api/v1/wrapped/2026/top200", headers=auth_headers("veterano@test.com")).status_code == 403
+    assert client.get(
+        "/api/v1/wrapped/preview-audio",
+        params={"artist": "A", "track": "B"},
+        headers=auth_headers("veterano@test.com"),
+    ).status_code == 403
+
+    # Ao limpar WRAPPED_2026_ALLOWED_USERS, todos recebem LIVE e acesso total
+    monkeypatch.setattr(wrapped.settings, "WRAPPED_2026_ALLOWED_USERS", "")
+    assert client.get("/api/v1/wrapped/2026/status", headers=auth_headers("veterano@test.com")).json()["stage"] == "LIVE"
+    assert client.get("/api/v1/wrapped/2026", headers=auth_headers("veterano@test.com")).status_code == 200
+

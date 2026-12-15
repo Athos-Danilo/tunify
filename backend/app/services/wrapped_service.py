@@ -2,8 +2,10 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import random
+import re
 from typing import Optional, Set
 
+from fastapi import HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -127,6 +129,22 @@ def _normalizar_stage(stage_raw: str | None) -> WrappedStage:
     return "OFF"
 
 
+def _parse_allowed_users(raw: str | None) -> set[str]:
+    if not raw:
+        return set()
+    tokens = re.split(r"[,;\s]+", raw.strip())
+    return {t.strip().lower() for t in tokens if t and t.strip()}
+
+
+def _usuario_na_allowlist(usuario: User, allowed_raw: str | None) -> bool:
+    allowed = _parse_allowed_users(allowed_raw)
+    if not allowed:
+        return True
+    email = (usuario.email or "").strip().lower()
+    spotify_id = (usuario.spotify_id or "").strip().lower()
+    return (bool(email) and email in allowed) or (bool(spotify_id) and spotify_id in allowed)
+
+
 def _to_brazil_dt(dt: datetime | str) -> datetime:
     if isinstance(dt, str):
         dt = datetime.fromisoformat(dt)
@@ -217,12 +235,39 @@ class WrappedService:
         return sorted(active_months)
 
     @staticmethod
+    def resolver_stage_para_usuario(
+        usuario: User,
+        stage_raw: str | None,
+        allowed_raw: str | None = "",
+    ) -> WrappedStage:
+        stage = _normalizar_stage(stage_raw)
+        if stage == "OFF":
+            return "OFF"
+        if not _usuario_na_allowlist(usuario, allowed_raw):
+            return "TEASER"
+        return stage
+
+    @staticmethod
+    def verificar_acesso_wrapped_2026(
+        usuario: User,
+        stage_raw: str | None,
+        allowed_raw: str | None = "",
+    ) -> None:
+        stage = _normalizar_stage(stage_raw)
+        if stage == "OFF" or not _usuario_na_allowlist(usuario, allowed_raw):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Tunify Wrapped 2026 ainda está em acesso antecipado.",
+            )
+
+    @staticmethod
     def obter_status_2026(
         db: Session,
         usuario: User,
         stage_raw: str | None,
+        allowed_raw: str | None = "",
     ) -> WrappedStatusResponse:
-        stage = _normalizar_stage(stage_raw)
+        stage = WrappedService.resolver_stage_para_usuario(usuario, stage_raw, allowed_raw)
         meses = WrappedService.listar_meses_ativos_2026(db, usuario.id)
         return WrappedStatusResponse(
             year=WRAPPED_YEAR,

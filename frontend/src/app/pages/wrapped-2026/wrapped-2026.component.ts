@@ -12,18 +12,15 @@ import {
   signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import {
   ChevronLeft,
   ChevronRight,
-  Disc3,
   LucideAngularModule,
   Music,
   Pause,
   Play,
-  RotateCcw,
-  Sparkles,
-  Trophy,
   Volume2,
   VolumeX,
   X,
@@ -32,6 +29,20 @@ import { WrappedService } from '../../core/services/wrapped.service';
 import { WrappedAudioService } from '../../core/services/wrapped-audio.service';
 import { Wrapped2026Response } from '../../core/models/wrapped.models';
 import { WrappedBackgroundCanvasComponent } from './components/wrapped-background-canvas.component';
+import { SlideIntroComponent } from './slides/slide-intro.component';
+import { SlideImmersionComponent } from './slides/slide-immersion.component';
+import { SlideErasComponent } from './slides/slide-eras.component';
+import { SlideArtistQuizComponent } from './slides/slide-artist-quiz.component';
+import { SlideTopArtistComponent } from './slides/slide-top-artist.component';
+import { SlideTopArtistsListComponent } from './slides/slide-top-artists-list.component';
+import { SlideTopTrackComponent } from './slides/slide-top-track.component';
+import {
+  SlidePreviewTrackEvent,
+  SlideTopTracksAwardsComponent,
+} from './slides/slide-top-tracks-awards.component';
+import { SlideTopAlbumsComponent } from './slides/slide-top-albums.component';
+import { SlideArchetypeComponent } from './slides/slide-archetype.component';
+import { SlideFinaleComponent } from './slides/slide-finale.component';
 
 export interface WrappedSlideMeta {
   index: number;
@@ -148,7 +159,22 @@ export const WRAPPED_SLIDES: WrappedSlideMeta[] = [
 @Component({
   selector: 'app-wrapped-2026',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, WrappedBackgroundCanvasComponent],
+  imports: [
+    CommonModule,
+    LucideAngularModule,
+    WrappedBackgroundCanvasComponent,
+    SlideIntroComponent,
+    SlideImmersionComponent,
+    SlideErasComponent,
+    SlideArtistQuizComponent,
+    SlideTopArtistComponent,
+    SlideTopArtistsListComponent,
+    SlideTopTrackComponent,
+    SlideTopTracksAwardsComponent,
+    SlideTopAlbumsComponent,
+    SlideArchetypeComponent,
+    SlideFinaleComponent,
+  ],
   templateUrl: './wrapped-2026.component.html',
   styleUrl: './wrapped-2026.component.scss',
 })
@@ -166,13 +192,9 @@ export class Wrapped2026Component implements OnInit, OnDestroy {
   readonly icons = {
     ChevronLeft,
     ChevronRight,
-    Disc3,
     Music,
     Pause,
     Play,
-    RotateCcw,
-    Sparkles,
-    Trophy,
     Volume2,
     VolumeX,
     X,
@@ -248,9 +270,13 @@ export class Wrapped2026Component implements OnInit, OnDestroy {
           this.goToSlide(0, false);
         }
       },
-      error: () => {
+      error: (err) => {
         this.loading.set(false);
-        this.errorMsg.set('Não conseguimos carregar sua retrospectiva agora. Tente novamente em instantes.');
+        if (err instanceof HttpErrorResponse && err.status === 403) {
+          this.errorMsg.set('O Tunify Wrapped 2026 ainda está em acesso antecipado. Em breve será liberado para você!');
+        } else {
+          this.errorMsg.set('Não conseguimos carregar sua retrospectiva agora. Tente novamente em instantes.');
+        }
       },
     });
   }
@@ -320,6 +346,13 @@ export class Wrapped2026Component implements OnInit, OnDestroy {
     this.stopProgressLoop();
     this.audioService.stopAndCleanup();
     this.router.navigate(['/dashboard']);
+  }
+
+  onPreviewAwardTrack(event: SlidePreviewTrackEvent): void {
+    if (!this.audioService.unlocked()) {
+      this.audioService.unlockAudio();
+    }
+    void this.audioService.playTrack(event);
   }
 
   formatarNumero(valor: number): string {

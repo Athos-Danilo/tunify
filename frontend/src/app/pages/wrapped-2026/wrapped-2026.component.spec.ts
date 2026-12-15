@@ -6,6 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Wrapped2026Component } from './wrapped-2026.component';
 import { WrappedService } from '../../core/services/wrapped.service';
 import { WrappedAudioService, WrappedAudioTrackInfo } from '../../core/services/wrapped-audio.service';
+import { AuthService } from '../../core/services/auth.service';
+import { WrappedCardRendererService } from '../../core/services/wrapped-card-renderer.service';
+import { WrappedPlaylistService } from '../../core/services/wrapped-playlist.service';
 import { Wrapped2026Response } from '../../core/models/wrapped.models';
 
 function criarMockWrapped(eligible = true): Wrapped2026Response {
@@ -87,10 +90,12 @@ function criarMockWrapped(eligible = true): Wrapped2026Response {
 describe('Wrapped2026Component', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true }));
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     TestBed.resetTestingModule();
   });
 
@@ -122,9 +127,29 @@ describe('Wrapped2026Component', () => {
         }
       }),
       toggleMute: vi.fn(() => audioIsMuted.update((v) => !v)),
+      playTrack: vi.fn().mockResolvedValue(undefined),
       pauseForHold: vi.fn(),
       resumeFromHold: vi.fn(),
       stopAndCleanup: vi.fn(),
+    };
+
+    const cardMock = {
+      renderCardDataUrl: vi.fn().mockResolvedValue('data:image/png;base64,AAA'),
+      renderCardBlob: vi.fn().mockResolvedValue(new Blob(['png'], { type: 'image/png' })),
+      downloadCard: vi.fn(),
+      shareCard: vi.fn().mockResolvedValue('downloaded'),
+    };
+    const playlistMock = {
+      status: signal<'idle' | 'creating' | 'success' | 'error'>('idle'),
+      progressMessage: signal(''),
+      playlistUrl: signal<string | null>(null),
+      totalTracksAdded: signal(0),
+      errorMessage: signal<string | null>(null),
+      needsReconnect: signal(false),
+      criarPlaylistTop200: vi.fn().mockResolvedValue(undefined),
+    };
+    const authMock = {
+      entrarComSpotify: vi.fn(),
     };
 
     TestBed.configureTestingModule({
@@ -133,6 +158,9 @@ describe('Wrapped2026Component', () => {
         provideRouter([]),
         { provide: WrappedService, useValue: service },
         { provide: WrappedAudioService, useValue: audioMock },
+        { provide: WrappedCardRendererService, useValue: cardMock },
+        { provide: WrappedPlaylistService, useValue: playlistMock },
+        { provide: AuthService, useValue: authMock },
       ],
     });
     const fixture = TestBed.createComponent(Wrapped2026Component);
@@ -235,6 +263,54 @@ describe('Wrapped2026Component', () => {
 
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
     expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);
+  });
+
+  it('renderiza todos os 11 slides dedicados sem erro mesmo em trocas rápidas e exibe quiz interativo', () => {
+    const { fixture, component, audioMock } = setup();
+
+    // Avança por todos os slides 0 -> 10
+    for (let i = 0; i < 11; i++) {
+      component.goToSlide(i);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.story-slide-body')?.getAttribute('data-slide-id')).toBeTruthy();
+    }
+
+    // Volta para o Quiz (Slide 3) e responde
+    component.goToSlide(3);
+    fixture.detectChanges();
+    const quizBtns = fixture.nativeElement.querySelectorAll('.quiz-option-card') as NodeListOf<HTMLButtonElement>;
+    expect(quizBtns.length).toBe(2);
+    quizBtns[0].click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Acertou em cheio!');
+
+    // Vai ao Slide 7 (Top 5 + Prêmios) e testa toque na Fiel Escudeira
+    component.goToSlide(7);
+    fixture.detectChanges();
+    const awardBtn = fixture.nativeElement.querySelector('.award-card.faithful') as HTMLButtonElement;
+    expect(awardBtn).toBeTruthy();
+    awardBtn.click();
+    expect(audioMock.playTrack).toHaveBeenCalled();
+
+    // Slide 8 (Álbuns) e Slide 9 (Arquétipo)
+    component.goToSlide(8);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Álbum Z');
+
+    component.goToSlide(9);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Monogâmico Musical');
+  });
+
+  it('oculta prêmios especiais no Slide 7 para usuários com apenas 1 mês ativo', () => {
+    const mock1Mes = criarMockWrapped(true);
+    mock1Mes.journey.active_months_count = 1;
+    mock1Mes.journey.is_newcomer = true;
+    const { fixture, component } = setup(of(mock1Mes));
+
+    component.goToSlide(7);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.awards-grid')).toBeNull();
   });
 
   it('exibe fallback amigável quando não elegível ou erro de carregamento', () => {

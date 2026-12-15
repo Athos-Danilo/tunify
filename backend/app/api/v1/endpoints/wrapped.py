@@ -22,7 +22,12 @@ def obter_status_wrapped_2026(
     usuario: User = Depends(obter_usuario_atual),
     db: Session = Depends(get_db),
 ):
-    return WrappedService.obter_status_2026(db, usuario, settings.WRAPPED_2026_STAGE)
+    return WrappedService.obter_status_2026(
+        db,
+        usuario,
+        settings.WRAPPED_2026_STAGE,
+        settings.WRAPPED_2026_ALLOWED_USERS,
+    )
 
 
 @router.get("/2026", response_model=Wrapped2026Response)
@@ -30,6 +35,9 @@ def obter_wrapped_2026(
     usuario: User = Depends(obter_usuario_atual),
     db: Session = Depends(get_db),
 ):
+    WrappedService.verificar_acesso_wrapped_2026(
+        usuario, settings.WRAPPED_2026_STAGE, settings.WRAPPED_2026_ALLOWED_USERS
+    )
     return WrappedService.gerar_wrapped_2026(db, usuario)
 
 
@@ -38,6 +46,9 @@ def obter_top200_wrapped_2026(
     usuario: User = Depends(obter_usuario_atual),
     db: Session = Depends(get_db),
 ):
+    WrappedService.verificar_acesso_wrapped_2026(
+        usuario, settings.WRAPPED_2026_STAGE, settings.WRAPPED_2026_ALLOWED_USERS
+    )
     return WrappedService.obter_top200_2026(db, usuario)
 
 
@@ -45,6 +56,9 @@ def obter_top200_wrapped_2026(
 async def obter_preview_audio(
     artist: str = Query(..., min_length=1),
     track: str = Query(..., min_length=1),
-    _usuario: User = Depends(obter_usuario_atual),
+    usuario: User = Depends(obter_usuario_atual),
 ):
+    WrappedService.verificar_acesso_wrapped_2026(
+        usuario, settings.WRAPPED_2026_STAGE, settings.WRAPPED_2026_ALLOWED_USERS
+    )
     return await PreviewAudioService.obter_preview(artist, track)

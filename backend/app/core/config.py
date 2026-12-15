@@ -41,6 +41,9 @@ class Settings:
     # Feature flag de campanha do Tunify Wrapped 2026 ("OFF" | "TEASER" | "LIVE")
     WRAPPED_2026_STAGE: str = os.getenv("WRAPPED_2026_STAGE", "TEASER")
 
+    # Lista opcional (email ou spotify_id separados por vírgula) para liberar acesso antecipado apenas a testadores
+    WRAPPED_2026_ALLOWED_USERS: str = os.getenv("WRAPPED_2026_ALLOWED_USERS", "")
+
     # Função que verifica se o arquivo .env foi lido corretamente.
     def check_setup(self):
         print("[INFO] Verificando as chaves de segurança do sistema...")
