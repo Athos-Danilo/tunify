@@ -15,6 +15,7 @@ declare global {
 export class PlayerService {
   private player: any;
   private deviceId: string = '';
+  private scriptInjected = false;
 
   // 1. GUARDANDO O TOKEN: Precisamos dele para falar com a API da Repetição
   private accessToken: string = ''; 
@@ -31,6 +32,10 @@ export class PlayerService {
   iniciarPlayer(token: string) {
     // 2. SALVANDO O TOKEN assim que o player é iniciado
     this.accessToken = token;
+    if (this.player || this.scriptInjected || typeof document === 'undefined') {
+      return;
+    }
+    this.scriptInjected = true;
 
     console.log('[INFO] Iniciando a construção da Caixinha de Som do Tunify...');
 
@@ -58,6 +63,9 @@ export class PlayerService {
 
       this.player.addListener('not_ready', ({ device_id }: { device_id: string }) => {
         console.warn('❌ [OFFLINE] O dispositivo desconectou. ID:', device_id);
+        if (this.deviceId === device_id) {
+          this.deviceId = '';
+        }
       });
 
       this.player.addListener('initialization_error', ({ message }: any) => { console.error('Erro:', message); });
@@ -131,26 +139,90 @@ export class PlayerService {
     }
   }
 
-  // 🚨 [NOVO METODO] Dispara a Fila inteira com base no clique
-  tocarFila(uris: string[], offsetIndex: number = 0) {
-    if (!this.accessToken || !this.deviceId) return;
+  isReady(): boolean {
+    return Boolean(this.player && this.deviceId && this.accessToken);
+  }
 
-    fetch(`https://api.spotify.com/v1/me/player/play?device_id=${this.deviceId}`, {
+  async activateElement(): Promise<void> {
+    if (this.player && typeof this.player.activateElement === 'function') {
+      try {
+        await this.player.activateElement();
+      } catch (err) {
+        console.warn('[TUNIFY] Falha ao ativar elemento do Spotify SDK:', err);
+      }
+    }
+  }
+
+  async pausePlayback(): Promise<void> {
+    if (this.player && typeof this.player.pause === 'function') {
+      try {
+        await this.player.pause();
+      } catch {
+        // Ignora erro se não houver reprodução ativa
+      }
+    }
+  }
+
+  async resumePlayback(): Promise<void> {
+    if (this.player && typeof this.player.resume === 'function') {
+      try {
+        await this.player.resume();
+      } catch {
+        // Ignora erro de retomada
+      }
+    }
+  }
+
+  getSavedVolume(): number {
+    if (typeof localStorage === 'undefined') return 1.0;
+    const raw = localStorage.getItem('tunify-volume');
+    const parsed = raw !== null ? Number(raw) : 1.0;
+    return Number.isFinite(parsed) ? Math.max(0, Math.min(1, parsed)) : 1.0;
+  }
+
+  setVolumeTransient(volume0to1: number): void {
+    const clamped = Math.max(0, Math.min(1, volume0to1));
+    if (this.player && typeof this.player.setVolume === 'function') {
+      this.player.setVolume(clamped).catch(() => {});
+    }
+  }
+
+  // 🚨 [NOVO METODO] Dispara a Fila inteira com base no clique
+  tocarFila(uris: string[], offsetIndex: number = 0, positionMs?: number): Promise<boolean> {
+    if (!this.accessToken || !this.deviceId || uris.length === 0) {
+      return Promise.resolve(false);
+    }
+
+    const body: Record<string, unknown> = {
+      uris,
+      offset: { position: offsetIndex }
+    };
+    if (typeof positionMs === 'number' && positionMs > 0) {
+      body['position_ms'] = Math.floor(positionMs);
+    }
+
+    return fetch(`https://api.spotify.com/v1/me/player/play?device_id=${this.deviceId}`, {
       method: 'PUT',
       headers: {
         'Authorization': `Bearer ${this.accessToken}`,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({
-        uris: uris,
-        offset: { position: offsetIndex }
-      })
+      body: JSON.stringify(body)
     }).then(response => {
       if (response.ok || response.status === 204) {
         console.log(`[TUNIFY] Tocando fila a partir da faixa ${offsetIndex + 1}!`);
         setTimeout(() => this.faixaModificada$.next(), 500);
+        return true;
       }
-    }).catch(err => console.error('[TUNIFY] Erro ao tocar fila:', err));
+      return false;
+    }).catch(err => {
+      console.error('[TUNIFY] Erro ao tocar fila:', err);
+      return false;
+    });
+  }
+
+  tocarFaixaUnica(uri: string, positionMs?: number): Promise<boolean> {
+    return this.tocarFila([uri], 0, positionMs);
   }
 
   // 3. O COMUNICADOR DA REPETIÇÃO: Chama a API direto

@@ -1,0 +1,253 @@
+<div class="wrapped-viewport" [style.background]="currentAmbientBackground()">
+  <!-- Tela de Loading Cinemática -->
+  @if (loading()) {
+    <section class="wrapped-status-screen" aria-live="polite">
+      <div class="loading-orb" aria-hidden="true"></div>
+      <div class="loading-equalizer" aria-hidden="true">
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+      <h1 class="status-title">Tunify Wrapped <span>2026</span></h1>
+      <p class="status-subtitle">Reunindo seus melhores momentos musicais...</p>
+    </section>
+  } @else if (errorMsg()) {
+    <!-- Tela de Erro -->
+    <section class="wrapped-status-screen">
+      <div class="status-card">
+        <span class="status-pill">OPS • CONEXÃO</span>
+        <h2>Algo saiu do ritmo</h2>
+        <p>{{ errorMsg() }}</p>
+        <div class="status-actions">
+          <button type="button" class="btn-primary" (click)="carregarDados()">Tentar novamente</button>
+          <button type="button" class="btn-ghost" (click)="exitToDashboard()">Voltar ao Dashboard</button>
+        </div>
+      </div>
+    </section>
+  } @else if (wrappedData(); as data) {
+    @if (!data.eligible) {
+      <!-- Fallback de Elegibilidade -->
+      <section class="wrapped-status-screen">
+        <div class="status-card">
+          <span class="status-pill">EM CONSTRUÇÃO • 2026</span>
+          <h2>Seu primeiro capítulo está começando</h2>
+          <p>
+            Ainda não encontramos reproduções suficientes em 2026 para montar sua retrospectiva.
+            Continue ouvindo no Spotify e volte em breve!
+          </p>
+          <div class="status-actions">
+            <button type="button" class="btn-primary" (click)="exitToDashboard()">Voltar ao Dashboard</button>
+          </div>
+        </div>
+      </section>
+    } @else {
+      <!-- Experiência Cinema Desktop + Stories 9:16 Mobile-First -->
+      <div class="cinema-layout">
+        <button
+          type="button"
+          class="desktop-nav-arrow prev"
+          aria-label="Slide anterior"
+          [disabled]="currentSlideIndex() === 0"
+          (click)="previousSlide()"
+        >
+          <lucide-icon [img]="icons.ChevronLeft" [size]="24"></lucide-icon>
+        </button>
+
+        <main
+          #stageEl
+          class="story-stage"
+          [class.is-holding]="isHolding()"
+          (pointerdown)="onStagePointerDown($event)"
+          (pointermove)="onStagePointerMove($event)"
+          (pointerup)="onStagePointerUp($event)"
+          (pointercancel)="onStagePointerCancel()"
+          (contextmenu)="$event.preventDefault()"
+        >
+          <app-wrapped-background-canvas
+            [imageUrl]="currentCoverUrl()"
+            [fallbackPalette]="currentSlide().palette"
+            [paused]="isEffectivelyPaused()"
+          ></app-wrapped-background-canvas>
+
+          <!-- Topo: Barras de Progresso + Controles -->
+          <header class="story-chrome-top" [class.ui-dimmed]="isHolding()">
+            <div class="progress-track-grid" role="progressbar" [attr.aria-valuenow]="currentSlideIndex() + 1" [attr.aria-valuemax]="totalSlides">
+              @for (slide of slides; track slide.id) {
+                <div class="progress-segment">
+                  <div class="progress-fill" [style.width.%]="segmentProgress(slide.index)"></div>
+                </div>
+              }
+            </div>
+
+            <div class="chrome-header-row">
+              <div class="brand-chip">
+                <span class="brand-dot" aria-hidden="true"></span>
+                <span>TUNIFY WRAPPED 2026</span>
+                <span class="period-chip">{{ data.journey.period_badge }}</span>
+              </div>
+
+              <div class="chrome-actions">
+                <button
+                  type="button"
+                  class="icon-pill-btn"
+                  [attr.aria-label]="isEffectivelyPaused() ? 'Retomar' : 'Pausar'"
+                  (click)="togglePause()"
+                >
+                  <lucide-icon [img]="isEffectivelyPaused() ? icons.Play : icons.Pause" [size]="16"></lucide-icon>
+                </button>
+
+                <button
+                  type="button"
+                  class="icon-pill-btn"
+                  [attr.aria-label]="isMuted() ? 'Ativar som' : 'Silenciar'"
+                  (click)="toggleMute()"
+                >
+                  <lucide-icon [img]="isMuted() ? icons.VolumeX : icons.Volume2" [size]="16"></lucide-icon>
+                </button>
+
+                <button
+                  type="button"
+                  class="icon-pill-btn"
+                  aria-label="Sair para o Dashboard"
+                  (click)="exitToDashboard()"
+                >
+                  <lucide-icon [img]="icons.X" [size]="17"></lucide-icon>
+                </button>
+              </div>
+            </div>
+          </header>
+
+          <!-- Palco dos 11 Slides -->
+          <section class="story-slide-body" [attr.data-slide-id]="currentSlide().id">
+            <span class="slide-kicker">{{ currentSlide().kicker }}</span>
+
+            @switch (currentSlideIndex()) {
+              @case (0) {
+                <app-slide-intro
+                  [user]="data.user"
+                  [journey]="data.journey"
+                  [paused]="isEffectivelyPaused()"
+                  (start)="iniciarExperiencia()"
+                ></app-slide-intro>
+              }
+
+              @case (1) {
+                <app-slide-immersion
+                  [journey]="data.journey"
+                  [immersion]="data.immersion"
+                  [paused]="isEffectivelyPaused()"
+                ></app-slide-immersion>
+              }
+
+              @case (2) {
+                <app-slide-eras
+                  [eras]="data.eras"
+                  [paused]="isEffectivelyPaused()"
+                ></app-slide-eras>
+              }
+
+              @case (3) {
+                <app-slide-artist-quiz
+                  [quiz]="data.artist_quiz"
+                  [paused]="isEffectivelyPaused()"
+                  (advance)="nextSlide()"
+                ></app-slide-artist-quiz>
+              }
+
+              @case (4) {
+                <app-slide-top-artist
+                  [artist]="data.top_artists[0]"
+                  [paused]="isEffectivelyPaused()"
+                ></app-slide-top-artist>
+              }
+
+              @case (5) {
+                <app-slide-top-artists-list
+                  [artists]="data.top_artists"
+                  [paused]="isEffectivelyPaused()"
+                ></app-slide-top-artists-list>
+              }
+
+              @case (6) {
+                <app-slide-top-track
+                  [track]="data.top_tracks[0]"
+                  [paused]="isEffectivelyPaused()"
+                ></app-slide-top-track>
+              }
+
+              @case (7) {
+                <app-slide-top-tracks-awards
+                  [tracks]="data.top_tracks"
+                  [awards]="data.special_awards"
+                  [activeMonthsCount]="data.journey.active_months_count"
+                  [paused]="isEffectivelyPaused()"
+                  (previewTrack)="onPreviewAwardTrack($event)"
+                ></app-slide-top-tracks-awards>
+              }
+
+              @case (8) {
+                <app-slide-top-albums
+                  [albums]="data.top_albums"
+                  [paused]="isEffectivelyPaused()"
+                ></app-slide-top-albums>
+              }
+
+              @case (9) {
+                <app-slide-archetype
+                  [archetype]="data.archetype"
+                  [paused]="isEffectivelyPaused()"
+                ></app-slide-archetype>
+              }
+
+              @case (10) {
+                <app-slide-finale
+                  [data]="data"
+                  [paused]="isEffectivelyPaused()"
+                  (replay)="restartWrapped()"
+                  (exit)="exitToDashboard()"
+                ></app-slide-finale>
+              }
+            }
+          </section>
+
+          <!-- Rodapé Discreto -->
+          <footer class="story-chrome-bottom" [class.ui-dimmed]="isHolding()">
+            @if (currentAudioTrack(); as track) {
+              <div
+                class="now-playing-pill"
+                [class.is-active]="isAudioPlaying() && !isEffectivelyPaused() && !isMuted()"
+              >
+                <div class="mini-eq" aria-hidden="true">
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                </div>
+                <span class="now-playing-text">
+                  Tocando agora: <strong>{{ track.name }}</strong> — {{ track.artistName }}
+                </span>
+              </div>
+            } @else {
+              <div class="now-playing-pill">
+                <lucide-icon [img]="icons.Music" [size]="14"></lucide-icon>
+                <span>Slide {{ currentSlideIndex() + 1 }} de {{ totalSlides }} • Segure para pausar</span>
+              </div>
+            }
+          </footer>
+        </main>
+
+        <button
+          type="button"
+          class="desktop-nav-arrow next"
+          aria-label="Próximo slide"
+          [disabled]="currentSlideIndex() === totalSlides - 1"
+          (click)="nextSlide()"
+        >
+          <lucide-icon [img]="icons.ChevronRight" [size]="24"></lucide-icon>
+        </button>
+      </div>
+    }
+  }
+</div>

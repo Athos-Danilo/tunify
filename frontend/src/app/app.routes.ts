@@ -50,6 +50,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/estatisticas/estatisticas.component').then(m => m.EstatisticasComponent),
     canActivate: [authGuard] // 🚨 TRANCA AS ESTATÍSTICAS
   },
+  {
+    path: 'wrapped/2026',
+    loadComponent: () => import('./pages/wrapped-2026/wrapped-2026.component').then(m => m.Wrapped2026Component),
+    canActivate: [authGuard]
+  },
 
   // ---------------------------------------------------------
   // 🚧 SEGURANÇA (O Wildcard) - SEMPRE POR ÚLTIMO!

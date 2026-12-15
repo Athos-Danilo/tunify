@@ -7,9 +7,18 @@
       [nomeUsuario]="nomeUsuario" 
       [fotoPerfil]="dadosDemograficos.foto_perfil"
       [modoEscuro]="modoEscuro"
+      [wrappedLive]="wrappedStatus?.stage === 'LIVE'"
       (onAlternarTema)="alternarTema()"
       (onLogout)="fazerLogout()">
     </app-header>
+
+    @defer (when wrappedStatus?.stage === 'LIVE') {
+      <app-wrapped-banner
+        [firstMonth]="wrappedStatus?.first_month ?? null"
+        [activeMonthsCount]="wrappedStatus?.active_months_count ?? 0"
+        [modoEscuro]="modoEscuro">
+      </app-wrapped-banner>
+    }
 
     <div class="dashboard-grid">
 

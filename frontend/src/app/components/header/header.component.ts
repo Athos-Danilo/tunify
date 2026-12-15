@@ -16,6 +16,7 @@ export class HeaderComponent implements OnInit {
   @Input() nomeUsuario: string | null = '';
   @Input() fotoPerfil: string = '';
   @Input() modoEscuro: boolean = true;
+  @Input() wrappedLive: boolean = false;
 
   @Output() onAlternarTema = new EventEmitter<void>();
   @Output() onLogout = new EventEmitter<void>();

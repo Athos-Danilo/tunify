@@ -302,8 +302,8 @@ Cada fase foi projetada para ser **independente, testável e entregável**, perm
 **Objetivo:** Construir toda a inteligência de agregação anual, Top 200 ordenado, detecção de início dinâmico, arquétipo e fallback de prévia de áudio, com cobertura de testes em Pytest.
 
 #### Tarefas Backend
-- [ ] Criar `backend/app/schemas/wrapped.py` com modelos Pydantic completos para `WrappedStatusResponse`, `Wrapped2026Response`, `WrappedTop200Response` e `PreviewAudioResponse`.
-- [ ] Criar `backend/app/services/wrapped_service.py`:
+- [x] Criar `backend/app/schemas/wrapped.py` com modelos Pydantic completos para `WrappedStatusResponse`, `Wrapped2026Response`, `WrappedTop200Response` e `PreviewAudioResponse`.
+- [x] Criar `backend/app/services/wrapped_service.py`:
   * **Agregação Híbrida Segura (Meses Fechados + Mês Atual):** Ler `2026-%` em `minutes_listened`, `top_two_hundred`, `monthly_top_artists` **e** verificar se o mês atual de 2026 já existe em `minutes_listened`; se ainda não foi consolidado, somar em tempo real os dados de `monthly_history` (evitando contagem dupla!).
   * **Jornada Dinâmica:** Identificar `first_month`, `last_month`, `active_months_count`, `period_badge` e gerar copy contextualizada.
   * **Top 200 Anual Ordenado:** Somar `play_count` por `spotify_track_id` em todo 2026, hidratar com `TrackCache`, ordenar por `total_plays DESC, total_ms DESC`, `LIMIT 200`.
@@ -313,9 +313,9 @@ Cada fase foi projetada para ser **independente, testável e entregável**, perm
   * **Quiz de Artista #1:** Selecionar os Top 3 artistas do ano (ou Top 2 se houver menos) e retornar embaralhados com a resposta correta.
   * **Arquétipo Tunify:** Motor determinístico com os 6 arquétipos definidos na Seção 4.2.
   * **Plano de Trilha Sonora (`soundtrack_plan`):** Escolher os IDs de faixas ideais para cada bloco de slides sem dar spoiler da #1 antes da hora.
-- [ ] Criar `backend/app/services/preview_audio_service.py` com busca assíncrona (`httpx`) no Deezer + cache em memória (TTL 6h) + timeout curto (3s) para nunca travar a UX.
-- [ ] Expor `GET /api/v1/wrapped/2026`, `GET /api/v1/wrapped/2026/top200` e `GET /api/v1/wrapped/preview-audio` em `backend/app/api/v1/endpoints/wrapped.py`.
-- [ ] Criar `backend/tests/test_wrapped.py` cobrindo:
+- [x] Criar `backend/app/services/preview_audio_service.py` com busca assíncrona (`httpx`) no Deezer + cache em memória (TTL 6h) + timeout curto (3s) para nunca travar a UX.
+- [x] Expor `GET /api/v1/wrapped/2026`, `GET /api/v1/wrapped/2026/top200` e `GET /api/v1/wrapped/preview-audio` em `backend/app/api/v1/endpoints/wrapped.py`.
+- [x] Criar `backend/tests/test_wrapped.py` cobrindo:
   * Usuário ativo desde abril/maio (múltiplos meses + Dezembro em aberto).
   * Usuário que entrou em agosto (verifica `first_month == "2026-08"` e Eras só de Ago→Dez).
   * Usuário novato com apenas 1 mês (`is_newcomer == True`, sem erros de divisão por zero).
@@ -332,12 +332,12 @@ Cada fase foi projetada para ser **independente, testável e entregável**, perm
 **Objetivo:** Montar o palco visual dos Stories (mobile-first 9:16 + desktop cinema responsivo), navegação gestual completa e fundo animado dinâmico.
 
 #### Tarefas Frontend
-- [ ] Instalar bibliotecas recomendadas em `frontend/`:
+- [x] Instalar bibliotecas recomendadas em `frontend/`:
   * `npm install lucide-angular canvas-confetti`
   * `npm install -D @types/canvas-confetti`
-- [ ] Criar rota lazy `/wrapped/2026` em `frontend/src/app/app.routes.ts` protegida por `authGuard`.
-- [ ] Expandir `WrappedService` com `obterWrapped2026()`, `obterTop200Anual()` e `obterPreviewAudio(artist, track)` + interfaces TypeScript tipadas (`wrapped.models.ts`).
-- [ ] Criar estrutura de pasta `frontend/src/app/pages/wrapped-2026/`:
+- [x] Criar rota lazy `/wrapped/2026` em `frontend/src/app/app.routes.ts` protegida por `authGuard`.
+- [x] Expandir `WrappedService` com `obterWrapped2026()`, `obterTop200Anual()` e `obterPreviewAudio(artist, track)` + interfaces TypeScript tipadas (`wrapped.models.ts`).
+- [x] Criar estrutura de pasta `frontend/src/app/pages/wrapped-2026/`:
   * `wrapped-2026.component.ts/.html/.scss` (Shell principal dos Stories).
   * **Layout Responsivo:**
     * Mobile (`< 768px`): `100dvh × 100vw`, `overflow: hidden`, respeitando `env(safe-area-inset-top/bottom)`.
@@ -360,15 +360,15 @@ Cada fase foi projetada para ser **independente, testável e entregável**, perm
 **Objetivo:** Garantir que as músicas do usuário toquem automaticamente durante os Stories com transição suave, funcionando no Desktop, Android e iPhone (Premium e Free).
 
 #### Tarefas Frontend
-- [ ] Criar `frontend/src/app/core/services/wrapped-audio.service.ts`:
+- [x] Criar `frontend/src/app/core/services/wrapped-audio.service.ts`:
   * **Desbloqueio de Áudio (`unlockAudio()`):** Chamado no clique do botão **"Começar ▶"** do Slide 0 (chama `player.activateElement()` no SDK se disponível + desbloqueia elemento `<audio>` HTML5).
   * **Estratégia Híbrida:**
     1. Se o `PlayerService` (Spotify Web Playback SDK) estiver pronto (`deviceId` ativo e conta Premium): dispara `PUT /me/player/play` com a faixa do slide e **`position_ms` calculado (~35% da duração)** para entrar direto no refrão, com rampa de fade-out / fade-in via `setVolume()`.
     2. Se o SDK não estiver disponível (iOS Safari, conta Free ou erro de conexão): solicita `GET /api/v1/wrapped/preview-audio` e toca o MP3 de 30s via `<audio>` nativo com fade-in/fade-out suave (e loop suave se o usuário ficar muito tempo no slide).
   * **Pré-carregamento:** Enquanto o usuário está no slide `N`, pré-resolve a URL de preview do slide `N+1` para eliminar latência na troca.
   * **Controles:** `toggleMute()`, `pauseForHold()`, `resumeFromHold()`, `stopAndCleanup()` (chamado no `ngOnDestroy` ao sair do Wrapped para nunca deixar áudio preso!).
-- [ ] Pequeno ajuste no `PlayerService` (`player.service.ts`) para expor: `isReady(): boolean`, `activateElement()` e parâmetro opcional `positionMs` em `tocarFila()` / `tocarFaixaUnica()`.
-- [ ] Adicionar indicador discreto "Tocando agora: [Música] — [Artista]" com mini equalizador animado no rodapé do Story.
+- [x] Pequeno ajuste no `PlayerService` (`player.service.ts`) para expor: `isReady(): boolean`, `activateElement()` e parâmetro opcional `positionMs` em `tocarFila()` / `tocarFaixaUnica()`.
+- [x] Adicionar indicador discreto "Tocando agora: [Música] — [Artista]" com mini equalizador animado no rodapé do Story.
 
 #### Critério de Aceite da Fase 4
 - Ao clicar em "Começar ▶", a música começa sem travamento.
@@ -381,18 +381,18 @@ Cada fase foi projetada para ser **independente, testável e entregável**, perm
 **Objetivo:** Implementar o visual de alto padrão e as animações coreografadas de cada um dos 11 slides (usando `GSAP`, `SplitText`, `lucide-angular` e `canvas-confetti`).
 
 #### Tarefas Frontend (Componentes de Slide em `pages/wrapped-2026/slides/`)
-- [ ] **Slide 0 (`slide-intro`):** Capa cinematográfica *Tunify Wrapped 2026* + CTA "Começar ▶".
-- [ ] **Slide 1 (`slide-immersion`):** Badge dinâmico (`MAI → DEZ`), copy personalizada de início, contador GSAP gigante de minutos, equivalência divertida, destaque do Mês de Ouro e mini-gráfico de barras mensais animado.
-- [ ] **Slide 2 (`slide-eras`):** Timeline visual de todos os meses ativos com capas e Artista/Música #1 de cada mês (scroll/tap interativo sem conflitar com o gesto de avançar slide).
-- [ ] **Slide 3 (`slide-artist-quiz`):** Quiz interativo com 3 opções reais; trava a barra de progresso até o usuário escolher; feedback visual + som/confete ao acertar.
-- [ ] **Slide 4 (`slide-top-artist`):** Retrato HD do Artista #1 (Genius), minutos, `%` de domínio, Índice de Lealdade + confete na paleta do artista.
-- [ ] **Slide 5 (`slide-top-artists-list`):** Pódio/Top 5 Artistas com barras proporcionais animadas.
-- [ ] **Slide 6 (`slide-top-track`):** Revelação da Música #1 com capa 3D flutuante, plays, horas totais, presença mensal + explosão de confete sincronizada com o refrão.
-- [ ] **Slide 7 (`slide-top-tracks-awards`):** Top 5 Músicas + cards de **A Fiel Escudeira** e **O Surto Relâmpago** (exibidos condicionalmente se `active_months_count >= 2`).
-- [ ] **Slide 8 (`slide-top-albums`):** Vitrine estilo disco de vinil saindo da capa para o Top 3 Álbuns do ano.
-- [ ] **Slide 9 (`slide-archetype`):** Revelação dramática do Arquétipo Tunify com card holográfico, ícone vetorial e os 3 destaques do perfil.
-- [ ] **Slide 10 (`slide-finale`):** Estrutura do Grand Finale (conectada às ações da Fase 6) + botão "Rever Wrapped" e "Voltar ao Dashboard".
-- [ ] **Gerenciamento limpo de animações:** Usar `gsap.context()` em cada slide para fazer `revert()` limpo nas trocas rápidas de slide sem vazamento de memória nem animações encavaladas.
+- [x] **Slide 0 (`slide-intro`):** Capa cinematográfica *Tunify Wrapped 2026* + CTA "Começar ▶".
+- [x] **Slide 1 (`slide-immersion`):** Badge dinâmico (`MAI → DEZ`), copy personalizada de início, contador GSAP gigante de minutos, equivalência divertida, destaque do Mês de Ouro e mini-gráfico de barras mensais animado.
+- [x] **Slide 2 (`slide-eras`):** Timeline visual de todos os meses ativos com capas e Artista/Música #1 de cada mês (scroll/tap interativo sem conflitar com o gesto de avançar slide).
+- [x] **Slide 3 (`slide-artist-quiz`):** Quiz interativo com 3 opções reais; trava a barra de progresso até o usuário escolher; feedback visual + som/confete ao acertar.
+- [x] **Slide 4 (`slide-top-artist`):** Retrato HD do Artista #1 (Genius), minutos, `%` de domínio, Índice de Lealdade + confete na paleta do artista.
+- [x] **Slide 5 (`slide-top-artists-list`):** Pódio/Top 5 Artistas com barras proporcionais animadas.
+- [x] **Slide 6 (`slide-top-track`):** Revelação da Música #1 com capa 3D flutuante, plays, horas totais, presença mensal + explosão de confete sincronizada com o refrão.
+- [x] **Slide 7 (`slide-top-tracks-awards`):** Top 5 Músicas + cards de **A Fiel Escudeira** e **O Surto Relâmpago** (exibidos condicionalmente se `active_months_count >= 2`).
+- [x] **Slide 8 (`slide-top-albums`):** Vitrine estilo disco de vinil saindo da capa para o Top 3 Álbuns do ano.
+- [x] **Slide 9 (`slide-archetype`):** Revelação dramática do Arquétipo Tunify com card holográfico, ícone vetorial e os 3 destaques do perfil.
+- [x] **Slide 10 (`slide-finale`):** Estrutura do Grand Finale (conectada às ações da Fase 6) + botão "Rever Wrapped" e "Voltar ao Dashboard".
+- [x] **Gerenciamento limpo de animações:** Usar `gsap.context()` em cada slide para fazer `revert()` limpo nas trocas rápidas de slide sem vazamento de memória nem animações encavaladas.
 
 #### Critério de Aceite da Fase 5
 - Todos os 11 slides renderizam perfeitamente em telas pequenas (`360×640`), médias (`390×844` iPhone), e desktop (`1366×768` / `1920×1080`).
@@ -404,7 +404,7 @@ Cada fase foi projetada para ser **independente, testável e entregável**, perm
 **Objetivo:** Entregar os dois grandes momentos de compartilhamento e retenção do Wrapped.
 
 #### Tarefas Frontend
-- [ ] **Gerador de Card Compartilhável (`wrapped-card-renderer.service.ts`):**
+- [x] **Gerador de Card Compartilhável (`wrapped-card-renderer.service.ts`):**
   * Renderização em **Canvas 2D nativo `1080×1920px`** (proporção perfeita para Instagram Stories e WhatsApp Status).
   * **4 Temas selecionáveis em tempo real:**
     1. *Tunify Neon* (assinatura verde/esmeralda + preto profundo)
@@ -414,7 +414,7 @@ Cada fase foi projetada para ser **independente, testável e entregável**, perm
   * Conteúdo do card: Foto/Nome do usuário, badge `2026 • MAI → DEZ`, Capa da Música #1 em destaque, Top 5 Artistas, Top 5 Músicas, Total de Minutos, Arquétipo e assinatura `tunify.app`.
   * **Atenção CORS de imagens no Canvas:** Carregar imagens externas (`i.scdn.co` / Genius) com `crossOrigin = 'anonymous'` + fallback elegante (iniciais/ícone estilizado) caso alguma URL externa bloqueie CORS, garantindo que `canvas.toBlob()` nunca falhe!
   * Botões: **"Baixar Imagem (PNG)"** e **"Compartilhar"** (usando Web Share API `navigator.share({ files: [file] })` no celular com fallback para download direto).
-- [ ] **Criador da Playlist Top 200 no Spotify (`wrapped-playlist.service.ts`):**
+- [x] **Criador da Playlist Top 200 no Spotify (`wrapped-playlist.service.ts`):**
   * Chama `GET /api/v1/wrapped/2026/top200`.
   * Cria a playlist via `SpotifyService.criarPlaylist()` (`"Tunify Wrapped 2026 — Top 200"`).
   * Divide o array de URIs em **lotes de até 100 faixas** (`#1–#100`, depois `#101–#200`) e envia sequencialmente (`concatMap`) via `SpotifyService.adicionarMusicasPlaylist()` preservando rigorosamente a ordem `#1 → #200`.
@@ -432,11 +432,12 @@ Cada fase foi projetada para ser **independente, testável e entregável**, perm
 **Objetivo:** Conectar o acesso oficial em destaque no Dashboard, validar toda a experiência ponta a ponta e ativar o lançamento.
 
 #### Tarefas Frontend
-- [ ] Criar componente `frontend/src/app/components/wrapped-banner/`:
+- [x] Criar componente `frontend/src/app/components/wrapped-banner/`:
   * Card/Banner de alto impacto posicionado no topo do Dashboard (`dashboard.component.html`), exibido exclusivamente quando `status.stage === 'LIVE'` (e substituindo automaticamente o Pop-up Teaser).
   * Visual vibrante com gradiente líquido animado, badge `NOVIDADE • 2026`, preview sutil (*"Suas [X] horas de som viraram retrospectiva"*) e botão pulsante **"Abrir meu Wrapped 2026 →"**.
   * Totalmente responsivo (largura total acima da `dashboard-grid` no desktop e compacto/impactante no mobile).
-- [ ] Adicionar também um acesso discreto no menu mobile/header durante a janela `LIVE` para facilitar revisitar o Wrapped.
+- [x] Adicionar também um acesso discreto no menu mobile/header durante a janela `LIVE` para facilitar revisitar o Wrapped.
+- [x] **Controle de Acesso Antecipado (`WRAPPED_2026_ALLOWED_USERS`):** Permitir liberar o estágio `LIVE` exclusivamente para e-mails/IDs autorizados antes da abertura geral para todos os usuários.
 
 #### Checklist de QA & Virada de Chave
 - [ ] Testar fluxo completo em **Android Chrome** (gestos, hold-to-pause, áudio, `navigator.share`, playlist Top 200).
